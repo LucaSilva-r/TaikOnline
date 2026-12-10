@@ -6,6 +6,7 @@ use App\Enums\PresenceStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
+use App\Services\AccessCodeOwnershipService;
 use App\Services\AccountDeletion;
 use App\Services\WaddamburoStatus;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
@@ -25,14 +26,19 @@ class ProfileController extends Controller
     /**
      * Show the user's profile settings page.
      */
-    public function edit(Request $request): Response
+    public function edit(Request $request, AccessCodeOwnershipService $ownership): Response
     {
-        $accessCode = $request->user()->player?->card()->value('access_code');
+        $cards = $request->user()->player?->cards()->pluck('access_code') ?? collect();
+        // The Zucchini-usable code, else a printed one (a FeliCa Banapassport's); never a card's raw id (0008/0009).
+        $accessCode = $cards->first(fn (string $code): bool => $ownership->zucchini($code))
+            ?? $cards->first(fn (string $code): bool => ! str_starts_with($code, '0008') && ! str_starts_with($code, '0009'));
 
         return Inertia::render('settings/Profile', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => $request->session()->get('status'),
             'accessCode' => $accessCode,
+            // A card only Waddamburo cabinets read, beside the Zucchini code (not shown: it is the card's id).
+            'hasOtherCard' => $cards->contains(fn (string $code): bool => ! $ownership->zucchini($code)),
             // QR encodes the bare 20-digit code (the exact payload Zucchini's
             // camera reader accepts) so it can be scanned in lieu of a card.
             'accessCodeQr' => $accessCode !== null ? $this->accessCodeQrSvg($accessCode) : null,

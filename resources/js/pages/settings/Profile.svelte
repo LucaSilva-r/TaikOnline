@@ -32,11 +32,13 @@
         status = '',
         accessCode = null,
         accessCodeQr = null,
+        hasOtherCard = false,
     }: {
         mustVerifyEmail: boolean;
         status?: string;
         accessCode?: string | null;
         accessCodeQr?: string | null;
+        hasOtherCard?: boolean;
     } = $props();
 
     const user = $derived(page.props.auth.user);
@@ -174,9 +176,22 @@
 <div class="flex flex-col space-y-6">
     <Heading
         variant="small"
-        title={accessCode ? 'Replace your card' : 'Link a card'}
-        description="Log in at a cabinet with any card: a Banapassport, Suica or another IC card, or a phone's transit card. Your account has one card: a new one replaces it."
+        title="Cards"
+        description="Your account has two cards at most: one for the original game's cabinets and one other. A new card replaces the one of its kind."
     />
+
+    <ul class="space-y-1 text-sm">
+        <li>
+            <span class="font-medium">Original game:</span>
+            {accessCode ? 'the access code above' : 'none'}. An old (MIFARE) Banapassport's code: the only kind the
+            original game's cabinets take.
+        </li>
+        <li>
+            <span class="font-medium">Other card:</span>
+            {hasOtherCard ? 'linked' : 'none'}. A newer Banapassport, Suica or another IC card, a phone or watch:
+            Waddamburo cabinets only.
+        </li>
+    </ul>
 
     <Form
         {...CardController.store.form(taikoRouteParam())}
@@ -194,7 +209,7 @@
                 </p>
                 <InputError message={errors.code} />
             </div>
-            <Button type="submit" disabled={processing}>{accessCode ? 'Replace' : 'Link'}</Button>
+            <Button type="submit" disabled={processing}>Link</Button>
         {/snippet}
     </Form>
 </div>

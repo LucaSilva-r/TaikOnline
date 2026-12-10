@@ -50,7 +50,7 @@ class CardController extends Controller
             ]);
         }
         RateLimiter::hit($limit, 600);
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Tap your card on the cabinet’s reader within a minute. It replaces your linked card.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Tap your card on the cabinet’s reader within a minute. It replaces your linked card of the same kind.')]);
 
         return back();
     }

@@ -9,6 +9,12 @@ use Illuminate\Support\Facades\Cache;
 
 beforeEach(function (): void {
     Cache::flush();
+    // Made-up NBGIC tables (identity permutation): MifareAccessCodeService::generate() makes Zucchini-usable codes.
+    $records = [];
+    for ($profile = 0; $profile < 8; $profile++) {
+        $records[] = bin2hex(pack('N', 300 + $profile).'30'.$profile."\0".implode(array_map('chr', range(0, 55))).pack('J', 0));
+    }
+    config()->set('taiko_green.nbgic_profile_records', implode(',', $records));
     app()->instance(CabinetPairingCodeGenerator::class, new class extends CabinetPairingCodeGenerator
     {
         public function generate(): string
@@ -46,8 +52,8 @@ test('a cabinet code links the next card the cabinet reads', function (): void {
     $this->withHeader('Authorization', "Bearer {$token}")
         ->postJson('/api/wdb/cards', ['access_code' => '00081234567890123456'])->assertOk();
 
-    // The new card replaced the old one: one card per player.
-    expect(GameCard::query()->where('baid', $player->baid)->pluck('access_code')->all())->toBe(['00081234567890123456'])
+    // The Suica replaced the other card (none had a Zucchini-usable code here): one card of each kind.
+    expect($player->cards()->pluck('access_code')->all())->toBe(['00081234567890123456'])
         ->and(cardLinkPoll($token, $session)['status'])->toBe('complete');
     // The link was used: the next unknown card is refused again.
     $this->withHeader('Authorization', "Bearer {$token}")
@@ -120,4 +126,18 @@ test('a cabinet links one card every two minutes, only on its attract screen and
     expect($state)->status->toBe('active');
     $this->actingAs(User::factory()->create())->post('/waddamburo/settings/cards', ['code' => '123456'])
         ->assertSessionHasErrors(['code' => 'This cabinet linked a card a moment ago. Try again in a couple of minutes.']);
+});
+
+test('a card replaces only the card of its kind', function (): void {
+    $user = User::factory()->create();
+    $codes = app(App\Services\MifareAccessCodeService::class);
+    $old = $codes->generate(0, 1);
+    $newer = $codes->generate(1, 2);
+    foreach ([$old, '00081111111111111111', '51234567890123456789', $newer] as $code) {
+        $this->travel(1)->seconds();
+        $this->actingAs($user)->post('/waddamburo/settings/cards', ['code' => $code])->assertSessionHasNoErrors();
+    }
+
+    // A FeliCa Banapassport (5...) is an "other" card too: Zucchini takes MIFARE-encodable codes only.
+    expect($user->player()->first()->cards()->pluck('access_code')->all())->toBe(['51234567890123456789', $newer]);
 });

@@ -8,9 +8,12 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 class AccessCodeOwnershipService
 {
+    public function __construct(private readonly MifareAccessCodeService $codes) {}
+
     public function claim(User $user, string $accessCode): Player
     {
         return DB::transaction(function () use ($user, $accessCode): Player {
@@ -62,8 +65,9 @@ class AccessCodeOwnershipService
     }
 
     /**
-     * Links a card to the user's player in place of the one it had (one card per player, so a card is not handed
-     * around): a Banapassport or any IC card a cabinet read. A new player if the user has none. A card on a player
+     * Links a card to the user's player in place of the one of its kind it had, so cards are not handed around: one
+     * MIFARE-encodable code (Zucchini's cabinets emulate a MIFARE Banapassport from it: issued codes, old MIFARE
+     * Banapassports) and one other card (Waddamburo cabinets only: FeliCa Banapassports, Suica, a phone...). A new player if the user has none. A card on a player
      * nobody owns (first played as a guest) moves over; its old guest progress stays behind.
      */
     public function replaceCard(User $user, string $accessCode): Player
@@ -92,7 +96,10 @@ class AccessCodeOwnershipService
                 'access_token' => Str::random(32),
                 'person_id' => (string) Str::uuid(),
             ]);
-            GameCard::query()->where('baid', $player->baid)->delete();
+            $kind = $this->zucchini($accessCode);
+            GameCard::query()->where('baid', $player->baid)->pluck('access_code')
+                ->filter(fn (string $code): bool => $this->zucchini($code) === $kind)
+                ->each(fn (string $code) => GameCard::query()->whereKey($code)->delete());
             if ($card instanceof GameCard) {
                 $card->update(['baid' => $player->baid]);
             } else {
@@ -101,6 +108,16 @@ class AccessCodeOwnershipService
 
             return $player->refresh();
         }, attempts: 3);
+    }
+
+    /** Zucchini can use the code: MIFARE-encodable (false when the NBGIC tables are not configured). */
+    public function zucchini(string $accessCode): bool
+    {
+        try {
+            return $this->codes->isEncodable($accessCode);
+        } catch (RuntimeException) {
+            return false;
+        }
     }
 
     public function unclaim(User $user): void

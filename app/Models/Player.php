@@ -68,9 +68,16 @@ class Player extends Model
         ];
     }
 
+    /** The player's first card: the code they were issued (Zucchini's emulated MIFARE card, its QR, the Play page). */
     public function card(): HasOne
     {
-        return $this->hasOne(GameCard::class, 'baid', 'baid');
+        return $this->hasOne(GameCard::class, 'baid', 'baid')->orderBy('created_at')->orderBy('access_code');
+    }
+
+    /** At most two: a MIFARE-encodable code (Zucchini) and one other card (AccessCodeOwnershipService::replaceCard). */
+    public function cards(): HasMany
+    {
+        return $this->hasMany(GameCard::class, 'baid', 'baid')->orderBy('created_at')->orderBy('access_code');
     }
 
     public function playResults(): HasMany
