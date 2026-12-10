@@ -23,6 +23,8 @@ class ZucchiniPairingRequest extends FormRequest
             'cabinet_id' => ['required', 'string', 'regex:/\A[0-9a-fA-F]{8}\z/'],
             'state' => ['required', 'string', 'max:32'],
             'accepting' => ['required', 'boolean'],
+            // A Waddamburo cabinet whose operator allows card linking (claimLink).
+            'links' => ['nullable', 'boolean'],
             'ack' => ['nullable', 'uuid'],
         ];
     }

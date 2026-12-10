@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\EnsureWaddamburoCabinet;
 use App\Http\Requests\ZucchiniPairingRequest;
 use App\Services\CabinetPairingService;
 use Illuminate\Http\Response;
@@ -18,6 +19,7 @@ class ZucchiniPairingController extends Controller
                 accepting: $request->boolean('accepting'),
                 sessionToken: $request->validated('session'),
                 ackCommandId: $request->validated('ack'),
+                wdbCabinetId: $request->boolean('links') ? $request->attributes->get(EnsureWaddamburoCabinet::CABINET_ID) : null,
             );
         } catch (RuntimeException) {
             return response("unavailable\n", 503, ['Content-Type' => 'text/plain; charset=utf-8']);

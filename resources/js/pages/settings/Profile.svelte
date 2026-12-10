@@ -14,6 +14,7 @@
 
 <script lang="ts">
     import { Form, page } from '@inertiajs/svelte';
+    import CardController from '@/actions/App/Http/Controllers/Settings/CardController';
     import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
     import AppHead from '@/components/AppHead.svelte';
     import DeleteUser from '@/components/DeleteUser.svelte';
@@ -166,19 +167,36 @@
                     </p>
                 </div>
             {/if}
-            <p class="text-sm text-muted-foreground">
-                Access codes cannot be changed or unlinked from your profile.
-                Contact an administrator if your code needs to be replaced.
-            </p>
-        </div>
-    {:else}
-        <div
-            class="rounded-md border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-700 dark:text-amber-300"
-        >
-            This account does not have an access code. Contact an administrator
-            to assign one.
         </div>
     {/if}
+</div>
+
+<div class="flex flex-col space-y-6">
+    <Heading
+        variant="small"
+        title={accessCode ? 'Replace your card' : 'Link a card'}
+        description="Log in at a cabinet with any card: a Banapassport, Suica or another IC card, or a phone's transit card. Your account has one card: a new one replaces it."
+    />
+
+    <Form
+        {...CardController.store.form(taikoRouteParam())}
+        options={{ preserveScroll: true }}
+        resetOnSuccess
+        class="space-y-3"
+    >
+        {#snippet children({ errors, processing })}
+            <div class="grid gap-2">
+                <Label for="card-code">Cabinet code or access code</Label>
+                <Input id="card-code" name="code" inputmode="numeric" autocomplete="off" placeholder="Cabinet code or access code" />
+                <p class="text-sm text-muted-foreground">
+                    Enter the 6-digit code a Waddamburo cabinet shows, then tap your card on its reader. Or type the
+                    20-digit access code printed on the back of a Banapassport.
+                </p>
+                <InputError message={errors.code} />
+            </div>
+            <Button type="submit" disabled={processing}>{accessCode ? 'Replace' : 'Link'}</Button>
+        {/snippet}
+    </Form>
 </div>
 
 <DeleteUser />

@@ -64,6 +64,8 @@ Route::middleware(['wdb.auth', 'throttle:wdb'])->prefix('api/wdb')->group(functi
     Route::delete('rooms/{code}', [WaddamburoRoomController::class, 'destroy']);
     Route::get('rooms/{code}/ice-servers', [WaddamburoRoomController::class, 'iceServers'])->middleware('throttle:wdb-rooms');
     Route::post('cards', [WaddamburoController::class, 'card']);
+    Route::get('cards/mifare-key', [WaddamburoController::class, 'mifareKey']);
+    Route::post('cards/mifare', [WaddamburoController::class, 'mifareCard']);
     Route::post('pairing', [WaddamburoController::class, 'homePairing']);
     Route::post('ai/battles', [WaddamburoController::class, 'beginAiBattle'])->middleware('wdb.rules');
     Route::post('plays', [WaddamburoController::class, 'storePlays'])->middleware('wdb.rules');

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Settings\AvatarController;
 use App\Http\Controllers\Settings\CabinetTokenController;
+use App\Http\Controllers\Settings\CardController;
 use App\Http\Controllers\Settings\CostumeController;
 use App\Http\Controllers\Settings\CustomizeController;
 use App\Http\Controllers\Settings\DeviceController;
@@ -16,6 +17,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::post('settings/cards', [CardController::class, 'store'])->middleware('throttle:12,1')->name('cards.store');
     Route::patch('settings/online-status', [ProfileController::class, 'updateOnlineStatus'])->name('online-status.update');
 
     Route::get('settings/customize', [CustomizeController::class, 'edit'])->name('customize.edit');

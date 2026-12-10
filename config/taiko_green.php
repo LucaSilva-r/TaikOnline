@@ -29,6 +29,10 @@ return [
         explode(',', (string) env('TAIKO_ZUCCHINI_API_TOKEN_HASHES', '')),
     ))),
     'nbgic_profile_records' => env('TAIKO_GREEN_NBGIC_PROFILE_RECORDS'),
+    // Old MIFARE Banapassports, read by Waddamburo cabinets: the eight 56-byte Blowfish keys of block 1's NBGIC
+    // profiles (hex, comma-separated) and the card's 6-byte MIFARE key (hex). From the game files; never committed.
+    'nbgic_profile_keys' => env('TAIKO_GREEN_NBGIC_PROFILE_KEYS'),
+    'mifare_key' => env('TAIKO_GREEN_MIFARE_KEY'),
     'nbgic_generation_profiles' => array_map(
         'intval',
         array_values(array_filter(

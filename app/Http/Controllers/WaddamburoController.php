@@ -16,7 +16,9 @@ use App\Models\WdbChart;
 use App\Models\WdbMedalCredit;
 use App\Models\WdbPlay;
 use App\Notifications\WaddamburoNotice;
+use App\Services\AccessCodeOwnershipService;
 use App\Services\CabinetPairingService;
+use App\Services\MifareAccessCodeService;
 use App\Services\WaddamburoAiBattles;
 use App\Services\WaddamburoDanRank;
 use App\Services\WaddamburoDeviceLoginService;
@@ -329,15 +331,45 @@ class WaddamburoController extends Controller
     /** How many of a player's last plays the bests carry (the client keeps the newest 20 songs). */
     private const RECENT_PLAYS = 100;
 
-    /** Cabinet: resolve the access code a 6-pin pairing delivered. */
-    public function card(Request $request): JsonResponse
+    /**
+     * Cabinet: resolve the access code a 6-pin pairing delivered or its reader read. A player adding a card on
+     * this cabinet (CabinetPairingService::claimLink) gets the card read now, and plays with it at once.
+     */
+    public function card(Request $request, CabinetPairingService $pairings, AccessCodeOwnershipService $cards): JsonResponse
     {
         abort_unless($this->isCabinet($request), 403);
         $validated = $request->validate(['access_code' => ['required', 'string', 'regex:/\A[0-9]{20}\z/']]);
+        $cabinet = $request->attributes->get(EnsureWaddamburoCabinet::CABINET_ID);
+        if (is_int($cabinet) && ($userId = $pairings->takeLink($cabinet)) !== null && ($user = User::query()->find($userId)) !== null) {
+            try {
+                $cards->replaceCard($user, $validated['access_code']);
+            } catch (ValidationException) {
+                abort(404); // someone else's card: the cabinet's red band
+            }
+        }
         $player = GameCard::query()->whereKey($validated['access_code'])->first()?->player;
         abort_unless($player instanceof Player, 404);
 
         return response()->json($this->profile($player));
+    }
+
+    /** Cabinet: the MIFARE key its reader opens old Banapassports with (null: this server reads none). */
+    public function mifareKey(Request $request, MifareAccessCodeService $codes): JsonResponse
+    {
+        abort_unless($this->isCabinet($request), 403);
+
+        return response()->json(['key' => $codes->mifareKey()]);
+    }
+
+    /** Cabinet: an old MIFARE Banapassport's block 1, as read, to its printed access code (404: not one). */
+    public function mifareCard(Request $request, MifareAccessCodeService $codes): JsonResponse
+    {
+        abort_unless($this->isCabinet($request), 403);
+        $validated = $request->validate(['block' => ['required', 'string', 'regex:/\A[0-9a-fA-F]{32}\z/']]);
+        $code = $codes->fromBlock((string) hex2bin($validated['block']));
+        abort_if($code === null, 404);
+
+        return response()->json(['access_code' => $code]);
     }
 
     /**

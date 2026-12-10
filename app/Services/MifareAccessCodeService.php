@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
+use phpseclib3\Crypt\Blowfish;
 use RuntimeException;
 
 class MifareAccessCodeService
@@ -37,6 +38,52 @@ class MifareAccessCodeService
         }
 
         throw new RuntimeException('Unable to generate a MIFARE-encodable access code.');
+    }
+
+    /**
+     * The access code printed on an old MIFARE Banapassport, from its block 1 (00 02 "NBGIC" <profile> + 8 bytes
+     * Blowfish-encrypted with the profile's key: the card id byte-swapped, three zeros and an xor check). Null: not
+     * a Banapassport block, a failed check, or the keys are not configured.
+     */
+    public function fromBlock(string $block): ?string
+    {
+        $keys = array_values(array_filter(array_map('trim', explode(',', (string) config('taiko_green.nbgic_profile_keys')))));
+        if (strlen($block) !== 16 || substr($block, 0, 7) !== "\x00\x02NBGIC" || count($keys) !== 8) {
+            return null;
+        }
+        $profile = ord($block[7]) - ord('0');
+        if ($profile < 0 || $profile > 7) {
+            return null;
+        }
+
+        $cipher = new Blowfish('ecb');
+        $cipher->setKey($this->decodeBytes($keys[$profile], 0x38));
+        $cipher->disablePadding();
+        // The game's Blowfish reads and writes each 32-bit half little-endian.
+        $swap = fn (string $bytes): string => strrev(substr($bytes, 0, 4)).strrev(substr($bytes, 4, 4));
+        $plain = $swap($cipher->decrypt($swap(substr($block, 8, 8))));
+
+        $check = 0;
+        for ($i = 0; $i < 7; $i++) {
+            $check ^= ord($plain[$i]);
+        }
+        if (substr($plain, 4, 3) !== "\0\0\0" || ord($plain[7]) !== $check) {
+            return null;
+        }
+
+        try {
+            return $this->generate($profile, $this->bswap32($this->readU32($plain, 0)));
+        } catch (RuntimeException) {
+            return null;
+        }
+    }
+
+    /** The MIFARE key A that opens a Banapassport's block 1 (hex), or null when not configured. */
+    public function mifareKey(): ?string
+    {
+        $key = strtolower(preg_replace('/[^0-9A-Fa-f]/', '', (string) config('taiko_green.mifare_key')) ?? '');
+
+        return strlen($key) === 12 ? $key : null;
     }
 
     public function isEncodable(string $accessCode): bool
