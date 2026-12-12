@@ -5,6 +5,7 @@ use App\Models\Player;
 use App\Models\User;
 use App\Models\WdbCabinet;
 use App\Services\CabinetPairingCodeGenerator;
+use App\Services\MifareAccessCodeService;
 use Illuminate\Support\Facades\Cache;
 
 beforeEach(function (): void {
@@ -93,7 +94,10 @@ test('a wrong code and a Zucchini cabinet code are refused', function (): void {
     $this->withHeader('Authorization', 'Bearer official-token')
         ->post('/api/zucchini/pairing', ['cabinet_id' => '1234abcd', 'state' => 'attract', 'accepting' => '1'])->assertOk();
 
-    $this->actingAs(User::factory()->create())->post('/waddamburo/settings/cards', ['code' => '123456'])->assertSessionHasErrors('code');
+    $this->actingAs(User::factory()->create())->post('/waddamburo/settings/cards', ['code' => '123456'])
+        ->assertSessionHasErrors(['code' => 'This cabinet does not link cards. Only Waddamburo cabinets whose operator allows it do.']);
+    $this->actingAs(User::factory()->create())->post('/waddamburo/settings/cards', ['code' => '654321'])
+        ->assertSessionHasErrors(['code' => 'That code is invalid or has expired. Codes change every 30 seconds.']);
     $this->actingAs(User::factory()->create())->post('/waddamburo/settings/cards', ['code' => '12'])->assertSessionHasErrors('code');
 });
 
@@ -112,10 +116,12 @@ test('a game starting drops the link, and the card then only logs in', function 
 test('a cabinet links one card every two minutes, only on its attract screen and only when its operator allows it', function (): void {
     [, $token] = WdbCabinet::issue('Cab', null);
     $session = cardLinkPoll($token, links: '0')['session'];
-    $this->actingAs(User::factory()->create())->post('/waddamburo/settings/cards', ['code' => '123456'])->assertSessionHasErrors('code');
+    $this->actingAs(User::factory()->create())->post('/waddamburo/settings/cards', ['code' => '123456'])
+        ->assertSessionHasErrors(['code' => 'This cabinet does not link cards. Only Waddamburo cabinets whose operator allows it do.']);
 
     cardLinkPoll($token, $session, 'entry');
-    $this->actingAs(User::factory()->create())->post('/waddamburo/settings/cards', ['code' => '123456'])->assertSessionHasErrors('code');
+    $this->actingAs(User::factory()->create())->post('/waddamburo/settings/cards', ['code' => '123456'])
+        ->assertSessionHasErrors(['code' => 'This cabinet is in use. Cards link only while it shows its demo screens, with no game being started or played.']);
 
     cardLinkPoll($token, $session);
     $this->actingAs(User::factory()->create())->post('/waddamburo/settings/cards', ['code' => '123456'])->assertSessionHasNoErrors();
@@ -130,7 +136,7 @@ test('a cabinet links one card every two minutes, only on its attract screen and
 
 test('a card replaces only the card of its kind', function (): void {
     $user = User::factory()->create();
-    $codes = app(App\Services\MifareAccessCodeService::class);
+    $codes = app(MifareAccessCodeService::class);
     $old = $codes->generate(0, 1);
     $newer = $codes->generate(1, 2);
     foreach ([$old, '00081111111111111111', '51234567890123456789', $newer] as $code) {
