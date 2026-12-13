@@ -18,7 +18,7 @@ class WaddamburoAiBattles
 {
     public const VERSION = 1;
 
-    /** The shared Green rank requirements; ranks above 10 need the challenge-folder implementation. */
+    /** The shared Green rank requirements; rank 10 uses the challenge folder instead of stars. */
     private const STEPS = [1, 8, 15, 30, 45, 60, 75, 90, 105, 120, 150];
 
     private const LEAST = [[1, 1, 1, 1, 1], [3, 2, 1, 1, 1], [5, 4, 1, 1, 1], [0, 6, 3, 2, 2],
@@ -261,20 +261,37 @@ class WaddamburoAiBattles
         return count(self::STEPS);
     }
 
+    // The client reports the selection path. Freeze membership at upload so a later import cannot change old awards.
+    public function challengeChart(WdbChart $chart, int $course): bool
+    {
+        return $chart->is_stock && in_array($course, [3, 4], true) && (int) $chart->course === $course
+            && $chart->songs()->where('family', 'Namco')->where('wdb_chart_song.source', 'Stock')
+                ->join('wdb_ai_challenge_songs', 'wdb_ai_challenge_songs.music_id', '=', 'wdb_songs.song_key')->exists();
+    }
+
+    /** Points for a verified, cleared win on the unsimplified chart. */
+    public static function winPoints(int $points, int $course, int $stars, bool $firstWin, bool $challenge): int
+    {
+        $rank = self::rank($points);
+        $least = self::LEAST[$rank][$course] ?? 0;
+        $bonus = self::BONUS[$rank][$course] ?? 0;
+        $qualifies = $rank === 10 ? $challenge && in_array($course, [3, 4], true) : $least > 0 && $stars >= $least;
+
+        return $qualifies ? 1 + (int) $firstWin + (int) ($bonus > 0 && $stars >= $bonus) : 0;
+    }
+
     private function rebuild(int $baid): void
     {
         $battles = $this->verified($baid)->join('wdb_ai_sessions', 'wdb_ai_sessions.id', '=', 'wdb_ai_battles.session_id')
             // Play order, not setup order: an offline battle's setup is only created when it uploads.
             ->where('eligible', true)->orderBy('wdb_plays.played_at')->orderBy('wdb_ai_sessions.sequence')
-            ->get(['wdb_ai_battles.id', 'wdb_ai_battles.wdb_chart_id', 'won', 'cleared', 'wdb_ai_battles.support_level', 'chart_level', 'wdb_plays.course']);
+            ->get(['wdb_ai_battles.id', 'wdb_ai_battles.wdb_chart_id', 'won', 'cleared', 'wdb_ai_battles.support_level', 'chart_level', 'wdb_plays.course', 'wdb_ai_battles.challenge']);
         $points = 0;
         $won = [];
         foreach ($battles as $battle) {
-            $rank = self::rank($points);
-            $least = self::LEAST[$rank][$battle->course] ?? 0;
-            $bonus = self::BONUS[$rank][$battle->course] ?? 0;
-            $earned = $battle->won && $battle->cleared && (int) $battle->support_level === 0 && $least > 0 && $battle->chart_level >= $least
-                ? 1 + (isset($won[$battle->wdb_chart_id]) ? 0 : 1) + ($bonus > 0 && $battle->chart_level >= $bonus ? 1 : 0) : 0;
+            $earned = $battle->won && $battle->cleared && (int) $battle->support_level === 0
+                ? self::winPoints($points, (int) $battle->course, (int) $battle->chart_level, ! isset($won[$battle->wdb_chart_id]), (bool) $battle->challenge)
+                : 0;
             DB::table('wdb_ai_battles')->where('id', $battle->id)->update(['points' => $earned]);
             $points += $earned;
             if ($battle->won) {

@@ -41,6 +41,7 @@ Route::post('api/wdb/device/token', [WaddamburoController::class, 'pollDevice'])
 Route::get('api/wdb/realtime', [WaddamburoNoticeController::class, 'realtime'])->middleware('throttle:wdb');
 Route::get('api/wdb/notices', [WaddamburoNoticeController::class, 'notices'])->middleware('throttle:wdb');
 Route::get('api/wdb/dan', [WaddamburoDanController::class, 'catalogue'])->middleware('throttle:wdb');
+Route::get('api/wdb/ai/challenge', [WaddamburoController::class, 'aiChallenge'])->middleware('throttle:wdb');
 Route::get('api/wdb/event', [WaddamburoEventController::class, 'current'])->middleware('throttle:wdb');
 Route::middleware(['wdb.auth', 'throttle:wdb'])->prefix('api/wdb')->group(function (): void {
     Route::delete('login', [WaddamburoController::class, 'logout']);
