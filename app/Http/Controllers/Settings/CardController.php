@@ -44,9 +44,12 @@ class CardController extends Controller
         $result = $pairings->claimLink($code, $user->id, (string) ($user->player?->mydon_name ?: $user->name));
         if ($result !== 'linking') {
             throw ValidationException::withMessages([
-                'code' => $result === 'busy'
-                    ? __('This cabinet linked a card a moment ago. Try again in a couple of minutes.')
-                    : __('That code is invalid or has expired, or this cabinet does not link cards. Codes change every 30 seconds.'),
+                'code' => match ($result) {
+                    'busy' => __('This cabinet linked a card a moment ago. Try again in a couple of minutes.'),
+                    'in_use' => __('This cabinet is in use. Cards link only while it shows its demo screens, with no game being started or played.'),
+                    'no_links' => __('This cabinet does not link cards. Only Waddamburo cabinets whose operator allows it do.'),
+                    default => __('That code is invalid or has expired. Codes change every 30 seconds.'),
+                },
             ]);
         }
         RateLimiter::hit($limit, 600);

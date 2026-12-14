@@ -188,7 +188,9 @@ class CabinetPairingService
      * next card it reads replaces theirs (WaddamburoController::card, through takeLink). Only on the attract screen of
      * a cabinet whose operator allows it, once per LINK_COOLDOWN_SECONDS a cabinet.
      *
-     * @return 'linking'|'invalid'|'busy'
+     * @return 'linking'|'invalid'|'no_links'|'in_use'|'busy' invalid: no such code (or it expired); no_links: the
+     *                                                        cabinet does not link cards (not Waddamburo's, or its operator turned links off); in_use: not on its attract
+     *                                                        screen (a game is being started or played); busy: it linked a card a moment ago
      */
     public function claimLink(string $code, int $userId, string $name): string
     {
@@ -210,13 +212,18 @@ class CabinetPairingService
             ): string {
                 $session = Cache::get($this->sessionKey($sessionToken));
                 if (! is_array($session)
-                    || ! is_int($session['wdb'] ?? null)
-                    || ($session['state'] ?? null) !== 'attract'
                     || ($session['code'] ?? null) !== $code
-                    || ($session['completed'] ?? false) === true
-                    || is_array($session['command'] ?? null)
                     || (int) ($session['code_expires_at'] ?? 0) <= now()->timestamp) {
                     return 'invalid';
+                }
+                if (! is_int($session['wdb'] ?? null)) {
+                    return 'no_links';
+                }
+                // A player pairing with the code (command, completed) is a game starting too.
+                if (($session['state'] ?? null) !== 'attract'
+                    || ($session['completed'] ?? false) === true
+                    || is_array($session['command'] ?? null)) {
+                    return 'in_use';
                 }
                 if (! Cache::add($this->cooldownKey($session['wdb']), true, self::LINK_COOLDOWN_SECONDS)) {
                     return 'busy';

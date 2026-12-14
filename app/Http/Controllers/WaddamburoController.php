@@ -303,6 +303,11 @@ class WaddamburoController extends Controller
         return response()->json(['bests' => $bests, 'recent' => $recent, 'ai_plays' => $aiPlays]);
     }
 
+    public function aiChallenge(): JsonResponse
+    {
+        return response()->json(['music_ids' => DB::table('wdb_ai_challenge_songs')->orderBy('music_id')->pluck('music_id')]);
+    }
+
     /** A seed and prior performance fixed before play, bound to this player's exact chart and options. */
     public function beginAiBattle(Request $request, WaddamburoAiBattles $battles): JsonResponse
     {
@@ -463,6 +468,7 @@ class WaddamburoController extends Controller
             'plays.*.ai_base_sha256' => ['nullable', 'string', 'regex:/\A[0-9a-f]{64}\z/'],
             'plays.*.ai_prior_median_ms' => ['nullable', 'numeric', 'between:-1000,1000'],
             'plays.*.ai_prior_variance' => ['nullable', 'numeric', 'between:0,1000000'],
+            'plays.*.ai_challenge' => ['nullable', 'boolean'],
             'plays.*.ai_won' => ['required_if:plays.*.mode,ai_battle', 'nullable', 'boolean'],
             'plays.*.ai_sections' => ['required_if:plays.*.mode,ai_battle', 'nullable', 'string', 'regex:/\A[WL]{1,8}\z/'],
             'plays.*.ai_support' => ['nullable', 'integer', 'between:0,20'],
@@ -542,6 +548,7 @@ class WaddamburoController extends Controller
                     'baid' => $baid,
                     'session_id' => $sessionId,
                     'wdb_chart_id' => $stored->wdb_chart_id,
+                    'challenge' => ($play['ai_challenge'] ?? false) && $battles->challengeChart($chart, (int) $play['course']),
                     'won' => filter_var($play['ai_won'], FILTER_VALIDATE_BOOLEAN),
                     'sections' => $play['ai_sections'],
                     'support_level' => $play['ai_support'] ?? 0,

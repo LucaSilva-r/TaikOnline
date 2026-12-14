@@ -11,6 +11,8 @@ use App\Services\ModerationService;
 use App\Services\WaddamburoAiBattles;
 use App\Services\WaddamburoReplay;
 use App\Services\WaddamburoScorer;
+use App\Services\WaddamburoSongs;
+use App\Services\WaddamburoTitles;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Notifications\Events\BroadcastNotificationCreated;
 use Illuminate\Process\PendingProcess;
@@ -490,4 +492,41 @@ it('does not verify a score under a different model than its server setup', func
 
     $this->assertDatabaseHas('wdb_ai_battles', ['id' => $play['id'], 'verified_at' => null, 'points' => 0, 'eligible' => false]);
     Notification::assertSentTo($player->user, WaddamburoNotice::class);
+});
+
+it('publishes the rank ten board and keeps it when a replacement is incomplete', function (): void {
+    $this->mock(WaddamburoTitles::class)->shouldReceive('musicInfo')->andReturn(['synthetic' => ['uid' => 42]]);
+    $file = tempnam(sys_get_temp_dir(), 'board');
+    try {
+        $xml = '<boost_serialization><localaitaskboard><airank>11</airank><folder><size>1</size><data>7</data></folder>
+            <airank>10</airank><folder><size>1</size><data>42</data></folder></localaitaskboard></boost_serialization>';
+        file_put_contents($file, $xml);
+        $this->artisan('app:import-waddamburo-ai-challenge', ['file' => $file])->assertSuccessful();
+        file_put_contents($file, str_replace('42', '99', $xml));
+        $this->artisan('app:import-waddamburo-ai-challenge', ['file' => $file])->assertFailed();
+        $this->getJson('/api/wdb/ai/challenge')->assertOk()->assertExactJson(['music_ids' => ['synthetic']]);
+    } finally {
+        unlink($file);
+    }
+});
+
+it('records challenge eligibility only for a matching stock chart selected through the folder', function (bool $selected, string $key, bool $eligible): void {
+    [$player, $chart, $token] = ai_fixture();
+    ai_scorer();
+    $chart->update(['is_stock' => true]);
+    WaddamburoSongs::attach([['wdb_chart_id' => $chart->id, 'source' => 'Stock', 'song_key' => 'synthetic']]);
+    DB::table('wdb_ai_challenge_songs')->insert(['music_id' => $key]);
+    $session = $this->withToken($token)->postJson('/api/wdb/ai/battles', ai_setup($chart))->assertOk()->json();
+    $play = ai_play($session, ['ai_challenge' => $selected]);
+    $this->postJson('/api/wdb/plays', ['plays' => [$play]])->assertOk();
+    $this->assertDatabaseHas('wdb_ai_battles', ['id' => $play['id'], 'challenge' => $eligible]);
+})->with([[true, 'synthetic', true], [false, 'synthetic', false], [true, 'another', false]]);
+
+it('requires a challenge win from rank ten until rank ten plus', function (): void {
+    expect(WaddamburoAiBattles::winPoints(548, 3, 10, false, false))->toBe(1)
+        ->and(WaddamburoAiBattles::winPoints(549, 3, 10, true, false))->toBe(0)
+        ->and(WaddamburoAiBattles::winPoints(549, 3, 10, true, true))->toBe(2)
+        ->and(WaddamburoAiBattles::winPoints(549, 2, 8, true, true))->toBe(0)
+        ->and(WaddamburoAiBattles::winPoints(698, 4, 10, false, true))->toBe(1)
+        ->and(WaddamburoAiBattles::winPoints(699, 4, 10, true, true))->toBe(0);
 });
