@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\SanctionType;
+use App\Http\Controllers\Settings\CabinetTokenController;
 use App\Models\Player;
 use App\Models\Sanction;
 use App\Models\User;
@@ -59,6 +60,15 @@ it('makes players accept the cabinet terms before issuing their own token', func
     $this->actingAs($user)->post('/waddamburo/settings/cabinets', ['name' => 'My cab'])->assertRedirect();
 
     expect(WdbCabinet::query()->sole())->user_id->toBe($user->id)->name->toBe('My cab');
+    expect($user->fresh()->cabinet_terms_version)->toBe(CabinetTokenController::TERMS_VERSION);
+});
+
+it('makes players accept the cabinet terms again after the text changes', function (): void {
+    $user = User::factory()->create(['cabinet_terms_accepted_at' => now(), 'cabinet_terms_version' => 'old']);
+
+    $this->actingAs($user)->get('/waddamburo/settings/cabinets')
+        ->assertInertia(fn (Assert $page) => $page->where('acceptedTerms', false));
+    $this->actingAs($user)->post('/waddamburo/settings/cabinets', ['name' => 'My cab'])->assertForbidden();
 });
 
 it('lets players revoke only their own tokens', function (): void {
@@ -73,7 +83,7 @@ it('lets players revoke only their own tokens', function (): void {
 });
 
 it('turns a banned owner\'s tokens off and stops them issuing new ones', function (): void {
-    $user = User::factory()->create(['cabinet_terms_accepted_at' => now()]);
+    $user = User::factory()->create(['cabinet_terms_accepted_at' => now(), 'cabinet_terms_version' => CabinetTokenController::TERMS_VERSION]);
     Player::query()->create(['user_id' => $user->id]);
     [, $token] = WdbCabinet::issue('Mine', $user->id, $user->id);
     $ban = Sanction::query()->create(['baid' => $user->player->baid, 'type' => SanctionType::Ban, 'reason' => 'bootleg']);
