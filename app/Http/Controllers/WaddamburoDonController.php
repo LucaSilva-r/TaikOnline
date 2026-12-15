@@ -16,6 +16,7 @@ use App\Services\WaddamburoUnlocks;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 
 /**
  * Waddamburo's Don-chan room (the game's pause menu): the costume editor, the Katsu shop, the title parts gacha and
@@ -35,6 +36,8 @@ class WaddamburoDonController extends Controller
         $locked = $unlocks->locked($player);
         $danLocked = $this->danLocked($player);
         unset($locked['songs'], $locked['tones']);
+        // The API names the face paint "make", as the presets do.
+        $locked = $this->makeNamed($locked);
 
         return response()->json([
             'active_preset' => min((int) $cosmetic->active_costume_preset, PlayerCosmetic::PRESET_COUNT - 1),
@@ -46,6 +49,8 @@ class WaddamburoDonController extends Controller
             // costume (kigurumi 36) needs a cleared dan rank first.
             'locked' => (object) $locked,
             'dan_costume_locked' => $danLocked,
+            // Every costume's name by part and id (?lang=ja: the official Japanese ones), for the editor's cards.
+            'names' => $this->names($request->query('lang') === 'ja'),
         ]);
     }
 
@@ -234,6 +239,31 @@ class WaddamburoDonController extends Controller
     private function named(array $preset): array
     {
         return array_map(fn (string $column): int => (int) ($preset[$column] ?? 0), self::PARTS);
+    }
+
+    /**
+     * The costume names (database/data/costume-names*.json, from Nijiiro's word list; English ours), by part and id.
+     *
+     * @return array<string, object>
+     */
+    private function names(bool $japanese): array
+    {
+        $read = fn (string $file): array => File::exists($path = database_path("data/{$file}")) ? json_decode(File::get($path), true) : [];
+        $official = $read('costume-names.json');
+        $names = $japanese ? $official : array_replace_recursive($official, $read('costume-names.en.json'));
+
+        return array_map(fn (array $byId): object => (object) $byId, $this->makeNamed($names));
+    }
+
+    /** @param array<string, mixed> $byPart @return array<string, mixed> */
+    private function makeNamed(array $byPart): array
+    {
+        if (array_key_exists('face', $byPart)) {
+            $byPart['make'] = $byPart['face'];
+            unset($byPart['face']);
+        }
+
+        return $byPart;
     }
 
     private function danLocked(Player $player): bool

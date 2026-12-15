@@ -26,9 +26,10 @@ it('reads and saves the costume presets and colours, refusing locked items', fun
     $don = $this->withToken($token)->getJson('/api/wdb/don')->assertOk()
         ->assertJsonPath('active_preset', 0)->assertJsonCount(3, 'presets')->assertJsonCount(63, 'palette')
         ->assertJsonPath('colors.body', 1)->assertJsonPath('dan_costume_locked', true)
-        ->assertJsonPath('locked.body', fn (array $bodies) => in_array(132, $bodies, true));
+        ->assertJsonPath('locked.body', fn (array $bodies) => in_array(132, $bodies, true))
+        ->assertJsonPath('names.body.4', 'Ninja')->assertJsonPath('names.make', fn ($names) => count($names) > 10);
     $free = fn (string $part): int => collect(range(1, 400))->first(fn (int $id) => ! in_array($id, $don->json("locked.{$part}") ?? [], true));
-    $make = $free('face');
+    $make = $free('make');
     $body = $free('body');
     $preset = fn (int $body): array => ['kigurumi' => 0, 'head' => 0, 'body' => $body, 'make' => $make, 'puchi' => 0];
 
