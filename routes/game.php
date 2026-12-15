@@ -5,6 +5,7 @@ use App\Http\Controllers\Green\GameProtocolController;
 use App\Http\Controllers\Green\VsInterfaceController;
 use App\Http\Controllers\WaddamburoController;
 use App\Http\Controllers\WaddamburoDanController;
+use App\Http\Controllers\WaddamburoDonController;
 use App\Http\Controllers\WaddamburoEventController;
 use App\Http\Controllers\WaddamburoNoticeController;
 use App\Http\Controllers\WaddamburoRoomController;
@@ -75,6 +76,16 @@ Route::middleware(['wdb.auth', 'throttle:wdb'])->prefix('api/wdb')->group(functi
     Route::get('shop', [WaddamburoShopController::class, 'show']);
     Route::post('shop/purchase', [WaddamburoShopController::class, 'purchase'])->middleware('wdb.rules');
     Route::post('rewards/seen', [WaddamburoShopController::class, 'rewardsSeen']);
+    // The Don-chan room (the game's pause menu): costume editor, Katsu shop, title gacha and builder, event exchange.
+    Route::get('don', [WaddamburoDonController::class, 'show']);
+    Route::put('don', [WaddamburoDonController::class, 'update']);
+    Route::get('katsu-shop', [WaddamburoDonController::class, 'katsuShop']);
+    Route::post('katsu-shop/purchase', [WaddamburoDonController::class, 'buyKatsu']);
+    Route::get('gacha', [WaddamburoDonController::class, 'gacha']);
+    Route::post('gacha/pull', [WaddamburoDonController::class, 'pull']);
+    Route::put('title', [WaddamburoDonController::class, 'title']);
+    Route::get('event/shop', [WaddamburoDonController::class, 'eventShop']);
+    Route::post('event/purchase', [WaddamburoDonController::class, 'buyEvent']);
     Route::post('dan/plays', [WaddamburoDanController::class, 'storePlays'])->middleware('wdb.rules');
     Route::post('rankings', [WaddamburoController::class, 'rankings']);
     Route::get('bests', [WaddamburoController::class, 'bests']);

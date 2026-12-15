@@ -658,7 +658,7 @@ class WaddamburoController extends Controller
      * Don-chan's 63 colours by id, as the game numbers them (same table as the web Don editor,
      * resources/js/pages/settings/DonChanAvatar.svelte).
      */
-    private const DON_COLORS = [
+    public const DON_COLORS = [
         '#f94729', '#68c0c1', '#dd1400', '#f8f1df', '#019587', '#00bf86', '#00ff99', '#65ffc3', '#ffffff',
         '#690001', '#fe0000', '#ff6a65', '#feb2b4', '#00bbc2', '#00f7ff', '#66fafe', '#b4feff', '#e4e4e4',
         '#993900', '#ff5f01', '#ff9e79', '#fecfb3', '#024f95', '#0088fe', '#68b8ff', '#b3dbff', '#b9b9b9',
