@@ -8,11 +8,13 @@ use App\Http\Middleware\AuthenticateWaddamburo;
 use App\Models\Player;
 use App\Models\PlayerCosmetic;
 use App\Models\Song;
+use App\Models\User;
 use App\Services\WaddamburoDanRank;
 use App\Services\WaddamburoEvents;
 use App\Services\WaddamburoKatsuShop;
 use App\Services\WaddamburoTitleGacha;
 use App\Services\WaddamburoUnlocks;
+use App\Support\AvatarImage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -51,7 +53,94 @@ class WaddamburoDonController extends Controller
             'dan_costume_locked' => $danLocked,
             // Every costume's name by part and id (?lang=ja: the official Japanese ones), for the editor's cards.
             'names' => $this->names($request->query('lang') === 'ja'),
+            // The profile picture and what it was made of (null: none made in the game yet, start from the worn set).
+            'avatar' => $this->avatar($request->user()),
         ]);
+    }
+
+    /**
+     * Saves a profile picture the game drew (a PNG data URL) and what it was made of. Any costume part may be used,
+     * owned or not: a picture is no costume.
+     */
+    public function saveAvatar(Request $request): JsonResponse
+    {
+        $this->player($request);
+        $rules = [
+            'image' => ['required', 'string', 'starts_with:data:image/png;base64,', 'max:2000000'],
+            'motion' => ['nullable', 'string', 'max:64', 'regex:/^[a-z0-9_]+$/i'],
+            'position' => ['required', 'numeric', 'min:0', 'max:1'],
+            'expression' => ['nullable', 'integer', 'min:0', 'max:11'],
+            'yaw' => ['required', 'numeric', 'min:-180', 'max:180'],
+            'pitch' => ['required', 'numeric', 'min:-60', 'max:60'],
+            // The puchi moved in the model's units (Don-chan is about 30 tall) and sized: not the web editor's 0-1.
+            'puchi_x' => ['required', 'numeric', 'min:-30', 'max:30'],
+            'puchi_y' => ['required', 'numeric', 'min:-30', 'max:30'],
+            'puchi_scale' => ['required', 'numeric', 'min:0.5', 'max:2'],
+            'puchi_frame' => ['required', 'integer', 'min:0', 'max:1'],
+        ];
+        foreach (array_keys(self::PARTS) as $part) {
+            $rules[$part] = ['required', 'integer', 'min:0', 'max:65535'];
+        }
+        foreach (['face', 'body', 'limb'] as $color) {
+            $rules["colors.{$color}"] = ['required', 'integer', 'min:0', 'max:'.(count(WaddamburoController::DON_COLORS) - 1)];
+        }
+        $input = $request->validate($rules);
+        $user = $request->user();
+        if (! AvatarImage::store($user, $input['image'])) {
+            return response()->json(['result' => 'invalid'], 422);
+        }
+        // The web editor's columns (its camera in radians), and the make it never had.
+        $user->forceFill([
+            'avatar_updated_at' => now(),
+            'avatar_costume' => (int) $input['kigurumi'],
+            'avatar_head' => (int) $input['head'],
+            'avatar_body' => (int) $input['body'],
+            'avatar_make' => (int) $input['make'],
+            'avatar_puchi' => (int) $input['puchi'],
+            'avatar_color_face' => (int) $input['colors']['face'],
+            'avatar_color_body' => (int) $input['colors']['body'],
+            'avatar_color_limb' => (int) $input['colors']['limb'],
+            'avatar_animation' => $input['motion'] ?? null,
+            'avatar_animation_frame' => (float) $input['position'],
+            'avatar_face_frame' => $input['expression'] ?? null,
+            'avatar_camera_yaw' => deg2rad((float) $input['yaw']),
+            'avatar_camera_pitch' => deg2rad((float) $input['pitch']),
+            'avatar_puchi_x' => (float) $input['puchi_x'],
+            'avatar_puchi_y' => (float) $input['puchi_y'],
+            'avatar_puchi_scale' => (float) $input['puchi_scale'],
+            'avatar_puchi_frame' => (int) $input['puchi_frame'],
+        ])->save();
+        $player = $user->player;
+        DB::afterCommit(fn () => WdbProfileChanged::dispatch($player->refresh()));
+
+        return response()->json(['result' => 'ok', 'url' => $user->avatar]);
+    }
+
+    /** @return array<string, mixed>|null */
+    private function avatar(User $user): ?array
+    {
+        if ($user->avatar_updated_at === null || $user->avatar_make === null) {
+            return $user->avatar === null ? null : ['url' => $user->avatar];
+        }
+
+        return [
+            'url' => $user->avatar,
+            'kigurumi' => (int) $user->avatar_costume,
+            'head' => (int) $user->avatar_head,
+            'body' => (int) $user->avatar_body,
+            'make' => (int) $user->avatar_make,
+            'puchi' => (int) $user->avatar_puchi,
+            'colors' => ['face' => (int) $user->avatar_color_face, 'body' => (int) $user->avatar_color_body, 'limb' => (int) $user->avatar_color_limb],
+            'motion' => $user->avatar_animation,
+            'position' => (float) $user->avatar_animation_frame,
+            'expression' => $user->avatar_face_frame,
+            'yaw' => rad2deg((float) $user->avatar_camera_yaw),
+            'pitch' => rad2deg((float) $user->avatar_camera_pitch),
+            'puchi_x' => (float) $user->avatar_puchi_x,
+            'puchi_y' => (float) $user->avatar_puchi_y,
+            'puchi_scale' => (float) ($user->avatar_puchi_scale ?? 1),
+            'puchi_frame' => (int) $user->avatar_puchi_frame,
+        ];
     }
 
     /** Saves the presets, the one worn and the colours. Locked items are refused; hidden saved ones are kept. */

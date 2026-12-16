@@ -7,18 +7,15 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\AvatarRequest;
 use App\Models\GameCard;
 use App\Models\PlayerCosmetic;
+use App\Support\AvatarImage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class AvatarController extends Controller
 {
-    /** Max output dimension for the stored avatar PNG. */
-    private const MAX_SIZE = 512;
-
     public function edit(Request $request): Response
     {
         $version = $request->attributes->get('taikoGameVersion');
@@ -69,34 +66,10 @@ class AvatarController extends Controller
     {
         $user = $request->user();
 
-        $raw = base64_decode(
-            substr((string) $request->validated('image'), strlen('data:image/png;base64,')),
-            true
-        );
-
-        // Re-decode with GD so any non-image payload smuggled into the data URL is
-        // dropped: only real raster pixels survive imagecreatefromstring/imagepng.
-        $source = $raw !== false ? @imagecreatefromstring($raw) : false;
-        if ($source === false) {
+        if (! AvatarImage::store($user, (string) $request->validated('image'))) {
             return back()->withErrors(['image' => __('Invalid image data.')]);
         }
 
-        $width = imagesx($source);
-        $height = imagesy($source);
-        $scale = min(1.0, self::MAX_SIZE / max($width, $height));
-        $targetW = max(1, (int) round($width * $scale));
-        $targetH = max(1, (int) round($height * $scale));
-
-        $canvas = imagecreatetruecolor($targetW, $targetH);
-        imagealphablending($canvas, false);
-        imagesavealpha($canvas, true);
-        imagecopyresampled($canvas, $source, 0, 0, 0, 0, $targetW, $targetH, $width, $height);
-
-        ob_start();
-        imagepng($canvas);
-        $png = (string) ob_get_clean();
-
-        Storage::disk('public')->put("avatars/{$user->id}.png", $png);
         $user->forceFill([
             'avatar_updated_at' => now(),
             'avatar_costume' => (int) $request->validated('costume'),

@@ -79,6 +79,7 @@ Route::middleware(['wdb.auth', 'throttle:wdb'])->prefix('api/wdb')->group(functi
     // The Don-chan room (the game's pause menu): costume editor, Katsu shop, title gacha and builder, event exchange.
     Route::get('don', [WaddamburoDonController::class, 'show']);
     Route::put('don', [WaddamburoDonController::class, 'update']);
+    Route::post('don/avatar', [WaddamburoDonController::class, 'saveAvatar']);
     Route::get('katsu-shop', [WaddamburoDonController::class, 'katsuShop']);
     Route::post('katsu-shop/purchase', [WaddamburoDonController::class, 'buyKatsu']);
     Route::get('gacha', [WaddamburoDonController::class, 'gacha']);

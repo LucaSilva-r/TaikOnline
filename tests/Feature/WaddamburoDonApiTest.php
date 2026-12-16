@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\WdbMedalCredit;
 use App\Services\WaddamburoKatsuShop;
 use App\Services\WaddamburoTitleGacha;
+use Illuminate\Support\Facades\Storage;
 
 // The game's Don-chan room (pause menu): the costume editor, Katsu shop, title gacha and builder, event exchange.
 
@@ -46,6 +47,32 @@ it('reads and saves the costume presets and colours, refusing locked items', fun
         ->assertJsonPath('presets.1.body', $body)->assertJsonPath('presets.1.make', $make)->assertJsonPath('colors.limb', 62);
     // The worn costume is the active preset's, as the profile sends it.
     $this->withToken($token)->getJson('/api/wdb/me')->assertJsonPath('look.costume.2', $body)->assertJsonPath('look.body', '#fe0000');
+});
+
+it('saves a profile picture the game drew, from any parts, and what it was made of', function (): void {
+    Storage::fake('public');
+    [$player, $token] = donPlayer();
+    $this->withToken($token)->getJson('/api/wdb/don')->assertJsonPath('avatar', null);
+    $image = imagecreatetruecolor(600, 600);
+    ob_start();
+    imagepng($image);
+    $png = 'data:image/png;base64,'.base64_encode((string) ob_get_clean());
+    $avatar = ['image' => $png, 'kigurumi' => PlayerCosmetic::DAN_COSTUME, 'head' => 0, 'body' => 132, 'make' => 3, 'puchi' => 5,
+        'colors' => ['face' => 1, 'body' => 2, 'limb' => 3], 'motion' => 'don_select_loop', 'position' => 0.25,
+        'expression' => 4, 'yaw' => 30, 'pitch' => -10, 'puchi_x' => -12, 'puchi_y' => 5, 'puchi_scale' => 1.5, 'puchi_frame' => 1];
+
+    $this->withToken($token)->postJson('/api/wdb/don/avatar', ['image' => 'data:image/png;base64,bm9wZQ=='] + $avatar)
+        ->assertStatus(422)->assertJsonPath('result', 'invalid');
+    $this->withToken($token)->postJson('/api/wdb/don/avatar', ['motion' => '../x'] + $avatar)->assertStatus(422);
+    // Locked parts are fine: a picture is no costume.
+    $this->withToken($token)->postJson('/api/wdb/don/avatar', $avatar)->assertOk()->assertJsonPath('result', 'ok');
+
+    $user = $player->user;
+    [$width] = getimagesizefromstring(Storage::disk('public')->get("avatars/{$user->id}.png"));
+    expect($width)->toBe(512);
+    $this->withToken($token)->getJson('/api/wdb/don')->assertJsonPath('avatar.body', 132)->assertJsonPath('avatar.make', 3)
+        ->assertJsonPath('avatar.expression', 4)->assertJsonPath('avatar.puchi_x', -12)->assertJsonPath('avatar.puchi_scale', 1.5)->assertJsonPath('avatar.puchi_frame', 1)->assertJsonPath('avatar.motion', 'don_select_loop')
+        ->assertJsonPath('avatar.yaw', fn ($yaw) => abs($yaw - 30) < 0.001)->assertJsonPath('avatar.url', fn ($url) => str_starts_with($url, '/storage/avatars/'));
 });
 
 it('is the home account\'s: no player, no room', function (): void {
