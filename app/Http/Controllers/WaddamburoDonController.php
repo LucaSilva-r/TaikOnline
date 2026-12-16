@@ -197,8 +197,9 @@ class WaddamburoDonController extends Controller
     {
         $player = $this->player($request);
         $owned = $shop->owned($player);
-        $musicIds = Song::query()->where('version', TaikoGameVersion::Green->value)
-            ->whereIn('unique_id', collect($shop->items())->where(0, 1)->pluck(1))->pluck('music_id', 'unique_id');
+        $songs = Song::query()->where('version', TaikoGameVersion::Green->value)
+            ->whereIn('unique_id', collect($shop->items())->where(0, 1)->pluck(1))->get(['unique_id', 'music_id', 'title_en'])->keyBy('unique_id');
+        $english = $request->query('lang') !== 'ja';
 
         return response()->json([
             'medals' => $shop->wallet($player->baid),
@@ -206,11 +207,12 @@ class WaddamburoDonController extends Controller
             'goods' => array_map(fn (array $item): array => [
                 'type' => $item[0],
                 'id' => $item[1],
-                'name' => $item[2],
+                // Songs in English when the game asks so and the song has an English title.
+                'name' => $item[0] === 1 && $english ? ($songs->get($item[1])?->title_en ?: $item[2]) : $item[2],
                 'price' => WaddamburoKatsuShop::PRICES[$item[0]],
                 'owned' => isset($owned[$item[0].':'.$item[1]]),
                 'version' => $item[3],
-                'music_id' => $item[0] === 1 ? $musicIds->get($item[1]) : null,
+                'music_id' => $item[0] === 1 ? $songs->get($item[1])?->music_id : null,
             ], $shop->items()),
         ]);
     }
@@ -297,6 +299,9 @@ class WaddamburoDonController extends Controller
                 array_keys($campaign['plays'] ?? []), array_values($campaign['plays'] ?? [])),
             // Plays that earned tickets, by musicid.
             'played' => (object) $played,
+            // The event's songs' titles (English when the game asks so and there is one), by musicid.
+            'titles' => (object) $this->songTitles(array_merge($events->current()['music_ids'], array_values($campaign['plays'] ?? [])),
+                $request->query('lang') !== 'ja'),
         ]);
     }
 
@@ -307,6 +312,17 @@ class WaddamburoDonController extends Controller
 
         return $this->bought($player, $events->buy($player, (int) $input['id']),
             fn () => $events->tickets($player->baid, $events->at()['index']), 'tickets');
+    }
+
+    /**
+     * @param  list<string>  $musicIds
+     * @return array<string, string>
+     */
+    private function songTitles(array $musicIds, bool $english): array
+    {
+        return Song::query()->where('version', TaikoGameVersion::Green->value)->whereIn('music_id', $musicIds)
+            ->get(['music_id', 'title', 'title_en'])
+            ->mapWithKeys(fn (Song $song): array => [$song->music_id => $english && $song->title_en ? $song->title_en : $song->title])->all();
     }
 
     /** A purchase's answer: ok, or 409 owned / short, 404 unknown; with the wallet after it. */
