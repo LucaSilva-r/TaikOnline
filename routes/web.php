@@ -20,7 +20,6 @@ use App\Http\Controllers\SongCatalogController;
 use App\Http\Controllers\WaddamburoDanPlayController;
 use App\Http\Controllers\WaddamburoDanRankController;
 use App\Http\Controllers\WaddamburoEventController;
-use App\Http\Controllers\WaddamburoKatsuShopController;
 use App\Http\Controllers\WaddamburoPlayController;
 use App\Http\Controllers\WaddamburoUnlockModeController;
 use App\Http\Controllers\WikiController;
@@ -55,6 +54,8 @@ Route::prefix('{taikoVersion}')
         Route::get('songs', [SongCatalogController::class, 'index'])->name('songs.index');
         Route::get('songs/{song}', [SongCatalogController::class, 'show'])->name('songs.show');
         Route::inertia('community', 'Community')->name('community');
+        // The running event: public, its songs by name (exchanging is in Waddamburo's TaikOnline screen).
+        Route::get('events', [WaddamburoEventController::class, 'index'])->name('events.index');
         Route::get('wiki/{article?}', [WikiController::class, 'show'])->where('article', '[a-z0-9-]+')->name('wiki.show');
         Route::get('users/{user}/board', [BoardController::class, 'show'])->name('board.show');
         Route::get('plays/{id}', [WaddamburoPlayController::class, 'show'])->name('plays.show');
@@ -68,12 +69,6 @@ Route::prefix('{taikoVersion}')
         Route::middleware('auth')->group(function (): void {
             Route::patch('settings/dan-rank', [WaddamburoDanRankController::class, 'update'])->name('dan-rank.update');
             Route::patch('settings/unlock-mode', [WaddamburoUnlockModeController::class, 'update'])->name('unlock-mode.update');
-            Route::get('katsu-shop', [WaddamburoKatsuShopController::class, 'index'])->name('katsu-shop.index');
-            Route::post('katsu-shop', [WaddamburoKatsuShopController::class, 'purchase'])->name('katsu-shop.purchase');
-            Route::get('gacha', [WaddamburoKatsuShopController::class, 'gacha'])->name('gacha.index');
-            Route::post('gacha', [WaddamburoKatsuShopController::class, 'pull'])->name('gacha.pull');
-            Route::get('events', [WaddamburoEventController::class, 'index'])->name('events.index');
-            Route::post('events', [WaddamburoEventController::class, 'purchase'])->name('events.purchase');
             Route::post('notifications/read', [NotificationController::class, 'read'])->name('notifications.read');
             Route::get('play', [CabinetLoginController::class, 'create'])->name('play.create');
             Route::post('play', [CabinetLoginController::class, 'store'])

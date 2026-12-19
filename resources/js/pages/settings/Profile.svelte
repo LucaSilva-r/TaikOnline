@@ -14,6 +14,7 @@
 
 <script lang="ts">
     import { Form, page } from '@inertiajs/svelte';
+    import AvatarController from '@/actions/App/Http/Controllers/Settings/AvatarController';
     import CardController from '@/actions/App/Http/Controllers/Settings/CardController';
     import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
     import AppHead from '@/components/AppHead.svelte';
@@ -21,9 +22,15 @@
     import Heading from '@/components/Heading.svelte';
     import InputError from '@/components/InputError.svelte';
     import TextLink from '@/components/TextLink.svelte';
+    import {
+        Avatar,
+        AvatarFallback,
+        AvatarImage,
+    } from '@/components/ui/avatar';
     import { Button } from '@/components/ui/button';
     import { Input } from '@/components/ui/input';
     import { Label } from '@/components/ui/label';
+    import { getInitials } from '@/lib/initials';
     import { taikoRouteParam } from '@/lib/taiko-version';
     import { send } from '@/routes/verification';
 
@@ -144,6 +151,77 @@
 <div class="flex flex-col space-y-6">
     <Heading
         variant="small"
+        title="Profile picture"
+        description="Shown beside your name across TaikOnline. Square pictures fit best; others are cropped to their centre."
+    />
+
+    <div class="flex flex-wrap items-center gap-4">
+        <Avatar class="size-20 overflow-hidden rounded-lg">
+            {#if user.avatar}
+                <AvatarImage
+                    src={user.avatar}
+                    alt={user.name}
+                    class="bg-muted object-cover"
+                />
+            {:else}
+                <AvatarFallback class="rounded-lg text-lg"
+                    >{getInitials(user.name)}</AvatarFallback
+                >
+            {/if}
+        </Avatar>
+
+        <Form
+            {...AvatarController.update.form(taikoRouteParam())}
+            class="grid gap-2"
+            options={{ preserveScroll: true }}
+            resetOnSuccess
+        >
+            {#snippet children({ errors, processing })}
+                <div class="flex flex-wrap items-center gap-2">
+                    <Input
+                        id="avatar"
+                        name="image"
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        class="max-w-xs"
+                        required
+                        aria-label="Picture to upload"
+                    />
+                    <Button
+                        type="submit"
+                        variant="outline"
+                        disabled={processing}
+                        data-test="upload-avatar-button">Upload</Button
+                    >
+                </div>
+                <p class="text-xs text-muted-foreground">
+                    PNG, JPEG or WebP, up to 4 MB.
+                </p>
+                <InputError message={errors.image} />
+            {/snippet}
+        </Form>
+
+        {#if user.avatar}
+            <Form
+                {...AvatarController.destroy.form(taikoRouteParam())}
+                options={{ preserveScroll: true }}
+            >
+                {#snippet children({ processing })}
+                    <Button
+                        type="submit"
+                        variant="ghost"
+                        disabled={processing}
+                        data-test="remove-avatar-button">Remove</Button
+                    >
+                {/snippet}
+            </Form>
+        {/if}
+    </div>
+</div>
+
+<div class="flex flex-col space-y-6">
+    <Heading
+        variant="small"
         title="Banapassport access code"
         description="Your permanent access code for playing and viewing arcade scores online."
     />
@@ -183,13 +261,14 @@
     <ul class="space-y-1 text-sm">
         <li>
             <span class="font-medium">Original game:</span>
-            {accessCode ? 'the access code above' : 'none'}. An old (MIFARE) Banapassport's code: the only kind the
-            original game's cabinets take.
+            {accessCode ? 'the access code above' : 'none'}. An old (MIFARE)
+            Banapassport's code: the only kind the original game's cabinets
+            take.
         </li>
         <li>
             <span class="font-medium">Other card:</span>
-            {hasOtherCard ? 'linked' : 'none'}. A newer Banapassport, Suica or another IC card, a phone or watch:
-            Waddamburo cabinets only.
+            {hasOtherCard ? 'linked' : 'none'}. A newer Banapassport, Suica or
+            another IC card, a phone or watch: Waddamburo cabinets only.
         </li>
     </ul>
 
@@ -202,10 +281,17 @@
         {#snippet children({ errors, processing })}
             <div class="grid gap-2">
                 <Label for="card-code">Cabinet code or access code</Label>
-                <Input id="card-code" name="code" inputmode="numeric" autocomplete="off" placeholder="Cabinet code or access code" />
+                <Input
+                    id="card-code"
+                    name="code"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    placeholder="Cabinet code or access code"
+                />
                 <p class="text-sm text-muted-foreground">
-                    Enter the 6-digit code a Waddamburo cabinet shows, then tap your card on its reader. Or type the
-                    20-digit access code printed on the back of a Banapassport.
+                    Enter the 6-digit code a Waddamburo cabinet shows, then tap
+                    your card on its reader. Or type the 20-digit access code
+                    printed on the back of a Banapassport.
                 </p>
                 <InputError message={errors.code} />
             </div>

@@ -118,18 +118,20 @@ By default your account only has what you earned, as a fresh card would: locked 
 
 ## Katsu Medals, the Katsu Shop and the gacha
 
-Every card play on a credit also earns **Katsu Medals**: 100 a credit. They never reset. Spend them on TaikOnline (sign in, then the Waddamburo menu):
+Every card play on a credit also earns **Katsu Medals**: 100 a credit. They never reset. Spend them in Waddamburo: sign in to TaikOnline at the entry (one player), then open **Online Play › TaikOnline**:
 
-- **Katsu Shop:** earlier versions' goods, any of them at any time: Green's Katsu songs (1,500 medals), costumes, tones and Katsu puchi charas (500 each). What you buy is yours at your next credit.
+- **Katsu Shop:** earlier versions' goods, any of them at any time: Green's Katsu songs (1,500 medals), costumes, tones and Katsu puchi charas (500 each). Don-chan tries a costume on while it's under the cursor; songs play their preview. What you buy is yours at once.
 - **Title parts gacha:** a banner for each title gacha Green's predecessors ran, all of them available. A pull costs 20 Katsu Medals and gives one part of that banner; pull 1 or 5 at a time. You can draw a part you already own (no refund).
-- **Title builder:** on your Don-chan page, join two parts with a connector (part + connector + part) into a title of your own, as on Donder Hiroba.
+- **Title builder:** on the same page (Titles), or on your TaikOnline Don-chan page, join two parts with a connector (part + connector + part) into a title of your own, as on Donder Hiroba.
+
+The same screen changes Don-chan's costumes, colours and presets, and makes your profile picture (pose, face, turn, puchi chara), saved to your TaikOnline account.
 
 ## Events
 
 Green's collaboration campaigns come back as **events**, one at a time, two weeks each, in a fixed rotation that repeats: Touhou Project, THE IDOLM@STER, Puzzle & Dragons, Cinderella Girls, crossbeats REV., Love Live!, #Compass, Macross Δ, SideM, A3!, EXILE, Shiny Colors and Taiko Docodon. The running event has its own folder in Song Select, with its songs and its original folder art.
 
 - While an event runs, every card play of one of its songs (normal play or AI battle, Green's or Nijiiro's chart) earns **one ticket**.
-- Spend tickets on that event's puchi charas on TaikOnline's **Events** page: 5 tickets each, 10 for the ones that were raffle prizes. The page shows the event, its songs, your tickets and when it ends, in your time.
+- Spend tickets on that event's puchi charas in Waddamburo (**Online Play › TaikOnline › Event**): 5 tickets each, 10 for the ones that were raffle prizes. TaikOnline's **Events** page shows the running event, its songs, your tickets and when it ends, in your time.
 - A few puchi came from playing one song during the campaign (SideM, crossbeats REV.): play it while the event runs and the puchi is yours.
 - Tickets you don't spend carry over to that event's next run; what you bought stays. Plays before the events started don't count.
 

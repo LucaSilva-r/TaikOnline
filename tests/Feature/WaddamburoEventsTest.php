@@ -56,23 +56,26 @@ it('earns tickets from the running campaign\'s songs and exchanges them for its 
         ->and(app(WaddamburoUnlocks::class)->locked($player)['puchi'])->toContain(5);
 
     // 5 tickets a puchi: refused at 4, exchanged at 5, then owned and no longer locked.
-    $this->actingAs($user)->post('/waddamburo/events', ['id' => 5])->assertRedirect();
+    $this->withToken($token)->postJson('/api/wdb/event/purchase', ['id' => 5]);
     expect(PlayerShopItem::query()->where('baid', $player->baid)->count())->toBe(0);
     playEventSongs($token, $touhou, 1, now()->toIso8601String());
-    $this->actingAs($user)->post('/waddamburo/events', ['id' => 5])->assertRedirect();
-    $this->actingAs($user)->post('/waddamburo/events', ['id' => 5])->assertRedirect();
+    $this->withToken($token)->postJson('/api/wdb/event/purchase', ['id' => 5]);
+    $this->withToken($token)->postJson('/api/wdb/event/purchase', ['id' => 5]);
     expect(PlayerShopItem::query()->where('baid', $player->baid)->where('season_id', WaddamburoEvents::SEASON)->count())->toBe(1)
         ->and($events->tickets($player->baid, 0))->toBe(0)
         ->and(app(WaddamburoUnlocks::class)->locked($player)['puchi'])->not->toContain(5);
 
-    // Another campaign's puchi is not exchanged now; the page shows the run, the tickets and the puchi.
-    $this->actingAs($user)->post('/waddamburo/events', ['id' => 12])->assertRedirect();
+    // Another campaign's puchi is not exchanged now; the page shows the run and the tickets (anyone sees the run).
+    $this->withToken($token)->postJson('/api/wdb/event/purchase', ['id' => 12]);
     expect(PlayerShopItem::query()->where('baid', $player->baid)->count())->toBe(1);
     $this->actingAs($user)->get('/waddamburo/events')->assertOk()
         ->assertInertia(fn ($page) => $page->component('WaddamburoEvents')->where('event.key', 'touhou')->where('tickets', 0)
-            ->where('puchi.0.owned', true)
+            ->missing('puchi')
             // The played Touhou song, as the song list's card.
             ->where('songs', fn ($songs) => collect($songs)->pluck('title')->contains('thchil')));
+    auth()->logout();
+    $this->get('/waddamburo/events')->assertOk()
+        ->assertInertia(fn ($page) => $page->component('WaddamburoEvents')->where('hasPlayer', false)->where('event.key', 'touhou'));
 
     // Touhou plays after its run earn nothing; its next run (a full rotation later) adds to the same tickets.
     $this->travelTo(now()->addDays(WaddamburoEvents::RUN_DAYS));

@@ -2,22 +2,9 @@ export type InitialsApi = {
     getInitials: (fullName?: string) => string;
 };
 
+// The name's first real character (a letter of any script, or a digit): brackets, dots and symbols are skipped.
 export function getInitials(fullName?: string): string {
-    if (!fullName) {
-        return '';
-    }
-
-    const names = fullName.trim().split(' ');
-
-    if (names.length === 0) {
-        return '';
-    }
-
-    if (names.length === 1) {
-        return names[0].charAt(0).toUpperCase();
-    }
-
-    return `${names[0].charAt(0)}${names[names.length - 1].charAt(0)}`.toUpperCase();
+    return fullName?.match(/[\p{L}\p{N}]/u)?.[0].toUpperCase() ?? '';
 }
 
 export function initialsApi(): InitialsApi {

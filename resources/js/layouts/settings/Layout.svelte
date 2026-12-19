@@ -8,7 +8,6 @@
     import { currentTaikoSupports, taikoRouteParam } from '@/lib/taiko-version';
     import { toUrl } from '@/lib/utils';
     import { edit as editAppearance } from '@/routes/appearance';
-    import { edit as editAvatar } from '@/routes/avatar';
     import { index as indexCabinetTokens } from '@/routes/cabinet-tokens';
     import { edit as editCostumes } from '@/routes/costumes';
     import { index as indexDevices } from '@/routes/devices';
@@ -47,10 +46,6 @@
                   },
               ]
             : []),
-        {
-            title: 'Profile Picture',
-            href: editAvatar(taikoRouteParam()),
-        },
         {
             title: 'Game Settings',
             href: editGameSettings(taikoRouteParam()),

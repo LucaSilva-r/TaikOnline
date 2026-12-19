@@ -36,7 +36,6 @@
     import { dashboard } from '@/routes/admin';
     import { show as boardShow } from '@/routes/board';
     import events from '@/routes/events';
-    import katsuShop from '@/routes/katsu-shop';
     import moderation from '@/routes/mod';
     import { create as createPlay } from '@/routes/play';
     import songsRoutes from '@/routes/songs';
@@ -73,7 +72,7 @@
                   },
               ]
             : []),
-        ...(auth?.user && taikoParam.taikoVersion === 'waddamburo'
+        ...(taikoParam.taikoVersion === 'waddamburo'
             ? [
                   {
                       title: 'Events',
@@ -81,11 +80,6 @@
                       featured: false,
                       // An event always runs (the rotation never stops): the link says so.
                       live: true,
-                  },
-                  {
-                      title: 'Katsu Shop',
-                      href: toUrl(katsuShop.index(taikoParam)),
-                      featured: false,
                   },
               ]
             : []),

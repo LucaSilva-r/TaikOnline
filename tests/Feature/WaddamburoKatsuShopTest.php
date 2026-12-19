@@ -12,7 +12,7 @@ use App\Services\WaddamburoTitleGacha;
 use App\Services\WaddamburoUnlocks;
 use Illuminate\Support\Str;
 
-it('pays Katsu Medals per credit and sells the Katsu shop on the website', function (): void {
+it('pays Katsu Medals per credit and sells the Katsu shop in the game', function (): void {
     $user = User::factory()->create();
     $player = Player::query()->create(['user_id' => $user->id]);
     $token = $user->createToken('medals', ['wdb'])->plainTextToken;
@@ -27,21 +27,22 @@ it('pays Katsu Medals per credit and sells the Katsu shop on the website', funct
     expect($shop->wallet($player->baid))->toBe(100);
 
     [$type, $id] = collect($shop->items())->first(fn (array $item) => $item[0] === 3);
-    $this->actingAs($user)->post('/waddamburo/katsu-shop', ['type' => $type, 'id' => $id])->assertRedirect();
+    $this->withToken($token)->postJson('/api/wdb/katsu-shop/purchase', ['type' => $type, 'id' => $id]);
     expect(PlayerShopItem::query()->where('baid', $player->baid)->count())->toBe(0); // 500 needed
 
     WdbMedalCredit::query()->where('baid', $player->baid)->update(['katsu' => 600]);
     $donBefore = app(WaddamburoMedals::class)->wallet($player->baid);
-    $this->actingAs($user)->post('/waddamburo/katsu-shop', ['type' => $type, 'id' => $id])->assertRedirect();
+    $this->withToken($token)->postJson('/api/wdb/katsu-shop/purchase', ['type' => $type, 'id' => $id]);
     expect(PlayerShopItem::query()->where('baid', $player->baid)->where('season_id', WaddamburoKatsuShop::SEASON)->count())->toBe(1)
         ->and($shop->wallet($player->baid))->toBe(1200 - 500)
         ->and(app(WaddamburoMedals::class)->wallet($player->baid))->toBe($donBefore);
 
-    // Owned now; and the page lists it so.
-    $this->actingAs($user)->post('/waddamburo/katsu-shop', ['type' => $type, 'id' => $id]);
+    // Owned now: a second purchase is refused.
+    $this->withToken($token)->postJson('/api/wdb/katsu-shop/purchase', ['type' => $type, 'id' => $id]);
     expect(PlayerShopItem::query()->where('baid', $player->baid)->count())->toBe(1);
-    $this->actingAs($user)->get('/waddamburo/katsu-shop')->assertOk()
-        ->assertInertia(fn ($page) => $page->component('WaddamburoKatsuShop')->where('medals', 700));
+    $this->withToken($token)->getJson('/api/wdb/katsu-shop')->assertOk()->assertJsonPath('medals', 700);
+    // The website no longer sells it (it shows no game art).
+    $this->actingAs($user)->get('/waddamburo/katsu-shop')->assertNotFound();
 })->skip(fn () => ! file_exists(config('taiko_green.data_path').'/green/green_katsu_shop.json'), 'needs the Katsu shop data file');
 
 it('pulls the title parts gacha for Katsu Medals', function (): void {
@@ -50,17 +51,17 @@ it('pulls the title parts gacha for Katsu Medals', function (): void {
     WdbMedalCredit::query()->create(['baid' => $player->baid, 'local_day' => '2026-11-20', 'season_id' => 0,
         'medals' => 100, 'daily' => false, 'weekly' => false, 'monthly' => false, 'katsu' => 110]);
     $shop = app(WaddamburoKatsuShop::class);
+    $token = $user->createToken('medals', ['wdb'])->plainTextToken;
 
     // Five pulls: 100; then one more is 20, with 10 left: refused.
-    $this->actingAs($user)->post('/waddamburo/gacha', ['banner' => 'G01', 'count' => 5])->assertRedirect();
+    $this->withToken($token)->postJson('/api/wdb/gacha/pull', ['banner' => 'G01', 'count' => 5])->assertOk();
     $parts = PlayerCosmetic::query()->where('baid', $player->baid)->where('game_version', 'waddamburo')->value('wdb_title_parts');
     expect($shop->wallet($player->baid))->toBe(10)
         ->and($parts)->not->toBeEmpty()
         ->and(collect($parts)->every(fn (string $key) => str_starts_with($key, 'G01:')))->toBeTrue();
-    $this->actingAs($user)->post('/waddamburo/gacha', ['banner' => 'G01', 'count' => 1]);
+    $this->withToken($token)->postJson('/api/wdb/gacha/pull', ['banner' => 'G01', 'count' => 1])->assertStatus(409);
     expect($shop->wallet($player->baid))->toBe(10);
-    $this->actingAs($user)->get('/waddamburo/gacha')->assertOk()
-        ->assertInertia(fn ($page) => $page->component('WaddamburoGacha')->where('medals', 10)->has('banners', 14));
+    $this->withToken($token)->getJson('/api/wdb/gacha')->assertOk()->assertJsonPath('medals', 10)->assertJsonCount(14, 'banners');
 })->skip(fn () => ! file_exists(config('taiko_green.data_path').'/green/green_title_parts.json'), 'needs the title parts data file');
 
 it('builds a title from owned parts, as Donder Hiroba did', function (): void {

@@ -64,7 +64,8 @@ class CostumeController extends Controller
             'supportsTitlePlates' => $supportsTitlePlates,
             'hasAccessCode' => $card !== null,
             'versionLabel' => $request->attributes->get('taikoVersionIsWaddamburo') ? 'Waddamburo' : ($version?->label() ?? ''),
-            'sheet' => self::spritesheet($version),
+            // Names only: the site shows no game art. Waddamburo's costumes are changed in the game itself.
+            'costumes' => $request->attributes->get('taikoVersionIsWaddamburo') === true ? null : self::choices($version),
             'presets' => $visiblePresets,
             'activePreset' => $activePreset,
             'mydonName' => $card?->player->mydon_name ?? '',
@@ -95,7 +96,6 @@ class CostumeController extends Controller
             'earnedOnly' => $card !== null && app(WaddamburoUnlocks::class)->earnedOnly($card->player),
             'lockedCostumes' => (object) $lockedCostumes,
             'hasLockedPresetItems' => $visiblePresets !== $presets,
-            'preview' => $this->preview($version, $request->attributes->get('taikoVersionIsWaddamburo') === true ? $card?->player : null),
             'status' => $request->session()->get('status'),
         ]);
     }
@@ -163,76 +163,32 @@ class CostumeController extends Controller
         return to_route('costumes.edit');
     }
 
-    /**
-     * The 3D preview's data: this version's costume ids as the web Don-chan's models number them
-     * (scripts/donchan/map_costumes.py; null: no model), the face sheet each whole-costume model
-     * wears (the sheets are named by Green's ids), and the dan rank Waddamburo dresses the dan
-     * costume by. Null when the models are not exported here.
-     *
-     * @return array{map: array<string, array<string, ?int>>, faces: array<int, string>, danRank: int}|null
-     */
-    private function preview(?TaikoGameVersion $version, ?Player $waddamburoPlayer): ?array
-    {
-        $models = storage_path('app/public/donchan/models');
-        $path = database_path('data/donchan-costume-map.json');
-        if (! $version instanceof TaikoGameVersion || ! File::isDirectory($models) || ! File::exists($path)) {
-            return null;
-        }
-
-        /** @var array<string, array<string, array<string, ?int>>> $all */
-        $all = json_decode(File::get($path), true);
-        if (! isset($all[$version->value])) {
-            return null;
-        }
-
-        $faces = [];
-        foreach ($all['green']['kigurumi'] ?? [] as $green => $model) {
-            $face = sprintf('face_%03d000.png', $green);
-            if ($model !== null && File::exists(storage_path("app/public/donchan/face/{$face}"))) {
-                $faces[$model] = $face;
-            }
-        }
-
-        $dan = $waddamburoPlayer === null ? null : app(WaddamburoDanRank::class)->selected($waddamburoPlayer);
-
-        return ['map' => $all[$version->value], 'faces' => $faces, 'danRank' => $dan['rank'] ?? 0];
-    }
-
     private function hasDanRank(?Player $player): bool
     {
         return $player !== null && app(WaddamburoDanRank::class)->selected($player) !== null;
     }
 
     /**
-     * Load this version's prebuilt spritesheet coord map (see
-     * scripts/build_costume_spritesheet.py). One image + CSS background-position
-     * replaces hundreds of individual icon requests.
+     * A version's costume choices by slot (kigurumi, head, body, face, puchi), each id with its name: the ids this
+     * version has (database/data/costume-ids.json), named from Nijiiro's word list (costume-names.json, English ours;
+     * "#id" when unnamed). Null when the version has none listed.
      *
-     * @return array{url: string, cell: int, width: int, height: int, slots: array<string, array<int, array{id: int, x: int, y: int}>>}|null
+     * @return array<string, list<array{id: int, name: string}>>|null
      */
-    /** A version's costume icon sheet (storage/app/public/costumes/<version>), for the pages that show costumes. */
-    public static function spritesheet(?TaikoGameVersion $version): ?array
+    public static function choices(?TaikoGameVersion $version): ?array
     {
-        if (! $version instanceof TaikoGameVersion) {
+        $read = fn (string $file): array => File::exists($path = database_path("data/{$file}")) ? json_decode(File::get($path), true) : [];
+        $ids = $version instanceof TaikoGameVersion ? ($read('costume-ids.json')[$version->value] ?? null) : null;
+        if ($ids === null) {
             return null;
         }
+        $names = array_replace_recursive($read('costume-names.json'), $read('costume-names.en.json'));
 
-        $path = storage_path("app/public/costumes/{$version->value}/sheet.json");
-        if (! File::exists($path)) {
-            return null;
+        $choices = [];
+        foreach ($ids as $slot => $slotIds) {
+            $choices[$slot] = array_map(fn (int $id): array => ['id' => $id, 'name' => $names[$slot][(string) $id] ?? "#{$id}"], $slotIds);
         }
 
-        /** @var array{cell: int, sheet: array{0: int, 1: int}, slots: array<string, array<int, array{id: int, x: int, y: int}>>} $data */
-        $data = json_decode(File::get($path), true);
-
-        return [
-            // Versioned by the json's time: the sheet keeps its URL across rebuilds, and Cloudflare (4 h) kept serving
-            // the old image beside the new coordinates (every icon misaligned).
-            'url' => "/storage/costumes/{$version->value}/sheet.png?v=".File::lastModified($path),
-            'cell' => $data['cell'],
-            'width' => $data['sheet'][0],
-            'height' => $data['sheet'][1],
-            'slots' => $data['slots'],
-        ];
+        return $choices;
     }
 }

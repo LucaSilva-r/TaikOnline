@@ -18,6 +18,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::post('settings/cards', [CardController::class, 'store'])->middleware('throttle:12,1')->name('cards.store');
+    Route::post('settings/avatar', [AvatarController::class, 'update'])->middleware('throttle:6,1')->name('avatar.update');
+    Route::delete('settings/avatar', [AvatarController::class, 'destroy'])->name('avatar.destroy');
     Route::patch('settings/online-status', [ProfileController::class, 'updateOnlineStatus'])->name('online-status.update');
 
     Route::get('settings/customize', [CustomizeController::class, 'edit'])->name('customize.edit');
@@ -30,11 +32,6 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('settings/costumes', [CostumeController::class, 'edit'])->name('costumes.edit');
     Route::patch('settings/costumes', [CostumeController::class, 'update'])->name('costumes.update');
-
-    Route::get('settings/avatar', [AvatarController::class, 'edit'])->name('avatar.edit');
-    Route::post('settings/avatar', [AvatarController::class, 'update'])
-        ->middleware('throttle:6,1')
-        ->name('avatar.update');
 
     Route::get('settings/game', [GameSettingsController::class, 'edit'])->name('game-settings.edit');
     Route::patch('settings/game', [GameSettingsController::class, 'update'])->name('game-settings.update');

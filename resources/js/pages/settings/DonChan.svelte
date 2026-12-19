@@ -15,7 +15,6 @@
 
 <script lang="ts">
     import { Form } from '@inertiajs/svelte';
-    import { onMount } from 'svelte';
     import CostumeController from '@/actions/App/Http/Controllers/Settings/CostumeController';
     import CustomizeController from '@/actions/App/Http/Controllers/Settings/CustomizeController';
     import WaddamburoUnlockModeController from '@/actions/App/Http/Controllers/WaddamburoUnlockModeController';
@@ -25,19 +24,12 @@
     import { Button } from '@/components/ui/button';
     import { Input } from '@/components/ui/input';
     import { Label } from '@/components/ui/label';
-    import { DonchanRenderer, hexToRgb } from '@/lib/donchan/renderer';
     import { romajiToHiragana } from '@/lib/romaji';
     import { taikoRouteParam } from '@/lib/taiko-version';
 
     type ColorTab = 'face' | 'body' | 'limb';
-    type SpriteItem = { id: number; x: number; y: number };
-    type Sheet = {
-        url: string;
-        cell: number;
-        width: number;
-        height: number;
-        slots: Record<string, SpriteItem[]>;
-    } | null;
+    // A costume as the site lists it: its id and name (no game art here).
+    type Choice = { id: number; name: string };
     type Preset = {
         costume_1: number;
         costume_2: number;
@@ -163,15 +155,13 @@
         { key: 'face', label: 'Make', field: 'costume_4' },
         { key: 'puchi', label: 'Puchi-chara', field: 'costume_5' },
     ];
-    const PICKER_ICON_SIZE = 64;
-    const PICKER_BUTTON_SIZE = 56;
 
     let {
         supported = true,
         supportsTitlePlates = false,
         hasAccessCode,
         versionLabel = '',
-        sheet = null,
+        costumes = null,
         presets,
         activePreset = 0,
         mydonName = '',
@@ -189,13 +179,13 @@
         titleParts = null,
         lockedCostumes = {},
         hasLockedPresetItems = false,
-        preview = null,
     }: {
         supported?: boolean;
         supportsTitlePlates?: boolean;
         hasAccessCode: boolean;
         versionLabel?: string;
-        sheet?: Sheet;
+        // Null: Waddamburo, whose costumes are changed in the game.
+        costumes?: Record<string, Choice[]> | null;
         presets: Preset[];
         activePreset?: number;
         mydonName?: string;
@@ -218,140 +208,7 @@
         // "Only what I earned": costume ids by slot that are not bought yet.
         lockedCostumes?: Record<string, number[]>;
         hasLockedPresetItems?: boolean;
-        preview?: Preview | null;
     } = $props();
-
-    type Preview = {
-        // This version's costume ids as the web Don-chan's models number them (null: no model).
-        map: Record<
-            'kigurumi' | 'head' | 'body',
-            Record<string, number | null>
-        >;
-        // The face sheet a whole-costume model wears, by model id.
-        faces: Record<string, string>;
-        danRank: number;
-    };
-
-    const MODEL_BASE = '/storage/donchan/models';
-    const FACE_BASE = '/storage/donchan/face';
-    const PAINT_BASE = '/storage/donchan/paint';
-    const ANIMATIONS = '/storage/donchan/animations.glb';
-
-    let previewCanvas = $state<HTMLCanvasElement | null>(null);
-    let previewRenderer: DonchanRenderer | null = null;
-    let previewMissing = $state(false);
-    let previewKey = '';
-
-    /** The models and face for the preset being edited; null pieces fall back to the plain Don. */
-    function previewModels(): {
-        urls: string[];
-        face: string;
-        paint: boolean;
-        missing: boolean;
-    } {
-        const map = preview!.map;
-        const model = (slot: 'kigurumi' | 'head' | 'body', id: number) =>
-            id === 0 ? 0 : (map[slot]?.[String(id)] ?? null);
-        const kigurumi = model('kigurumi', current.costume_1);
-
-        if (kigurumi !== null && kigurumi > 0) {
-            // Waddamburo dresses the dan costume by the displayed rank: one model per rank after it.
-            const id =
-                current.costume_1 === DAN_COSTUME
-                    ? kigurumi + preview!.danRank
-                    : kigurumi;
-
-            return {
-                urls: [`${MODEL_BASE}/cos/${id}.glb`],
-                face: `${FACE_BASE}/${preview!.faces[String(id)] ?? 'face_000000.png'}`,
-                paint: false,
-                missing: false,
-            };
-        }
-
-        const head = model('head', current.costume_2);
-        const body = model('body', current.costume_3);
-
-        return {
-            urls: [
-                `${MODEL_BASE}/body/${body ?? 0}.glb`,
-                `${MODEL_BASE}/head/${head ?? 0}.glb`,
-            ],
-            // The make's sheet (Green's paint id), drawn for the head's own face disc.
-            face: `${PAINT_BASE}/paint_${String(current.costume_4).padStart(3, '0')}000.png`,
-            paint: true,
-            missing: kigurumi === null || head === null || body === null,
-        };
-    }
-
-    async function refreshPreview(): Promise<void> {
-        if (!previewRenderer || !preview) {
-            return;
-        }
-
-        const { urls, face, paint, missing } = previewModels();
-        const key = urls.join() + face;
-        previewMissing = missing;
-
-        if (key !== previewKey) {
-            previewKey = key;
-            await previewRenderer.loadModels(urls, ANIMATIONS, paint);
-
-            if (key !== previewKey) {
-                return; // a newer selection is loading
-            }
-
-            // Frame 4: the regular face, mouth closed.
-            await previewRenderer.setFace(face, 4);
-            const clip =
-                previewRenderer.currentAnimation ??
-                previewRenderer.animationNames[0];
-
-            if (clip) {
-                previewRenderer.playClip(clip);
-            }
-
-            previewRenderer.setPlaying(true);
-        }
-
-        previewRenderer.setColors(
-            hexToRgb(COLORS[selectedBody]),
-            hexToRgb(COLORS[selectedFace]),
-            hexToRgb(COLORS[selectedLimb]),
-        );
-        previewRenderer.render();
-    }
-
-    $effect(() => {
-        // Tracked: the edited preset's pieces and the colours.
-        void [
-            current.costume_1,
-            current.costume_2,
-            current.costume_3,
-            selectedBody,
-            selectedFace,
-            selectedLimb,
-        ];
-        void refreshPreview();
-    });
-
-    onMount(() => {
-        if (!previewCanvas || !preview) {
-            return;
-        }
-
-        // The game's menu camera: about 28° off the front, fixed, so the idle bop shows.
-        previewRenderer = new DonchanRenderer(previewCanvas, 512, {
-            yawDegrees: 28,
-            fixedCamera: true,
-        });
-        void refreshPreview();
-
-        return () => {
-            previewRenderer?.dispose();
-            previewRenderer = null;
-        };
-    });
 
     // Green's dan costume (Full body 36): Waddamburo draws the model of the displayed dan rank.
     const DAN_COSTUME = 36;
@@ -376,17 +233,8 @@
     let editIndex = $state(activePreset);
 
     const availableSlots = $derived(
-        SLOTS.filter((s) => (sheet?.slots[s.key] ?? []).length > 0),
+        SLOTS.filter((s) => (costumes?.[s.key] ?? []).length > 0),
     );
-    let activeCostumeTab = $state(SLOTS[0].key);
-    $effect(() => {
-        if (
-            !availableSlots.some((s) => s.key === activeCostumeTab) &&
-            availableSlots.length > 0
-        ) {
-            activeCostumeTab = availableSlots[0].key;
-        }
-    });
 
     const current = $derived(sets[editIndex]);
 
@@ -470,24 +318,8 @@
         selectedFace = colorId;
     }
 
-    function slotItems(key: string): SpriteItem[] {
-        return sheet?.slots[key] ?? [];
-    }
-
-    function sprite(item: SpriteItem, slot: string): string {
-        if (!sheet) {
-            return '';
-        }
-
-        const scale = PICKER_ICON_SIZE / sheet.cell;
-        const backgroundWidth = Math.round(sheet.width * scale);
-        const backgroundHeight = Math.round(sheet.height * scale);
-        const x = Math.round(item.x * scale);
-        const y = Math.round(item.y * scale);
-        // The costume icons are pixel art (kept crisp); puchi and make icons are drawn art (scaled smoothly).
-        const rendering = slot === 'puchi' || slot === 'face' ? '' : 'image-rendering:pixelated;';
-
-        return `display:block;width:${PICKER_BUTTON_SIZE}px;height:${PICKER_BUTTON_SIZE}px;background-image:url(${sheet.url});background-size:${backgroundWidth}px ${backgroundHeight}px;background-position:-${x}px -${y}px;background-repeat:no-repeat;${rendering}`;
+    function slotItems(key: string): Choice[] {
+        return costumes?.[key] ?? [];
     }
 </script>
 
@@ -520,30 +352,7 @@
             </p>
         </div>
     {:else}
-        <div
-            class="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(280px,340px)] xl:items-start xl:gap-12"
-        >
-            {#if preview}
-                <aside
-                    class="flex flex-col items-center gap-2 justify-self-center xl:sticky xl:top-24 xl:order-2"
-                >
-                    <canvas
-                        bind:this={previewCanvas}
-                        class="size-72"
-                        aria-label="Preview of Preset {editIndex + 1}"
-                    ></canvas>
-                    <p class="text-sm font-medium">Preset {editIndex + 1}</p>
-                    {#if previewMissing}
-                        <p
-                            class="max-w-64 text-center text-xs text-muted-foreground"
-                        >
-                            Some of this preset has no 3D model here; the
-                            preview shows the plain Don for it.
-                        </p>
-                    {/if}
-                </aside>
-            {/if}
-
+        <div class="grid gap-8">
             <div class="flex min-w-0 flex-col space-y-10">
                 {#if isWaddamburo && hasAccessCode}
                     <section class="w-full space-y-4">
@@ -1116,176 +925,137 @@
                         description="Set up your three costume presets for {versionLabel}."
                     />
 
-                    <Form
-                        {...CostumeController.update.form(taikoRouteParam())}
-                        class="space-y-6"
-                        options={{ preserveScroll: true }}
-                    >
-                        {#snippet children({ errors, processing })}
-                            {#if hasLockedPresetItems}
-                                <p class="text-sm text-muted-foreground">
-                                    Locked items are hidden. Your saved choices
-                                    are kept unless you replace them.
-                                </p>
-                            {/if}
-                            <div class="grid gap-2">
-                                <div class="flex items-center gap-2">
-                                    {#each sets as _set, i (i)}
+                    {#if costumes === null}
+                        <p class="text-sm text-muted-foreground">
+                            Change Don-chan's costumes, presets and profile
+                            picture in Waddamburo: Online Play › TaikOnline.
+                        </p>
+                    {:else}
+                        <Form
+                            {...CostumeController.update.form(
+                                taikoRouteParam(),
+                            )}
+                            class="space-y-6"
+                            options={{ preserveScroll: true }}
+                        >
+                            {#snippet children({ errors, processing })}
+                                {#if hasLockedPresetItems}
+                                    <p class="text-sm text-muted-foreground">
+                                        Locked items are hidden. Your saved
+                                        choices are kept unless you replace
+                                        them.
+                                    </p>
+                                {/if}
+                                <div class="grid gap-2">
+                                    <div class="flex items-center gap-2">
+                                        {#each sets as _set, i (i)}
+                                            <button
+                                                type="button"
+                                                onclick={() => (editIndex = i)}
+                                                class="flex-1 rounded-md border-2 px-3 py-2 text-sm font-medium transition-colors {editIndex ===
+                                                i
+                                                    ? 'border-primary bg-muted'
+                                                    : 'border-transparent bg-muted/40 hover:bg-muted/70'}"
+                                            >
+                                                Preset {i + 1}
+                                                {#if worn === i}
+                                                    <span
+                                                        class="ml-1 text-xs text-primary"
+                                                        >worn</span
+                                                    >
+                                                {/if}
+                                            </button>
+                                        {/each}
+                                    </div>
+                                    {#if worn !== editIndex}
                                         <button
                                             type="button"
-                                            onclick={() => (editIndex = i)}
-                                            class="flex-1 rounded-md border-2 px-3 py-2 text-sm font-medium transition-colors {editIndex ===
-                                            i
-                                                ? 'border-primary bg-muted'
-                                                : 'border-transparent bg-muted/40 hover:bg-muted/70'}"
+                                            onclick={() => (worn = editIndex)}
+                                            class="self-start text-xs text-muted-foreground underline hover:text-foreground"
                                         >
-                                            Preset {i + 1}
-                                            {#if worn === i}
-                                                <span
-                                                    class="ml-1 text-xs text-primary"
-                                                    >worn</span
-                                                >
-                                            {/if}
+                                            Wear this preset
                                         </button>
-                                    {/each}
+                                    {/if}
                                 </div>
-                                {#if worn !== editIndex}
-                                    <button
-                                        type="button"
-                                        onclick={() => (worn = editIndex)}
-                                        class="self-start text-xs text-muted-foreground underline hover:text-foreground"
-                                    >
-                                        Wear this preset
-                                    </button>
-                                {/if}
-                            </div>
 
-                            <div
-                                class="flex flex-wrap gap-1 rounded-lg bg-muted p-1"
-                            >
-                                {#each availableSlots as slot (slot.key)}
-                                    <button
-                                        type="button"
-                                        onclick={() =>
-                                            (activeCostumeTab = slot.key)}
-                                        class="flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors {activeCostumeTab ===
-                                        slot.key
-                                            ? 'bg-background text-foreground shadow-sm'
-                                            : 'text-muted-foreground hover:text-foreground'}"
-                                    >
-                                        {slot.label}
-                                    </button>
-                                {/each}
-                            </div>
-
-                            {#each availableSlots as slot (slot.key)}
-                                {#if activeCostumeTab === slot.key}
-                                    <div class="grid gap-3">
-                                        <div class="flex items-center gap-3">
-                                            <span class="text-sm font-medium"
-                                                >{slot.label}</span
+                                <div class="grid gap-4 sm:grid-cols-2">
+                                    {#each availableSlots as slot (slot.key)}
+                                        <div class="grid gap-2">
+                                            <Label for="costume-{slot.key}"
+                                                >{slot.label}</Label
                                             >
-                                            <span
-                                                class="text-xs text-muted-foreground"
-                                            >
-                                                ID: {current[slot.field]}
-                                            </span>
-                                        </div>
-
-                                        {#if (slot.key === 'head' || slot.key === 'body' || slot.key === 'face') && current.costume_1 !== 0}
-                                            <p
-                                                class="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
-                                            >
-                                                A Full body costume (ID {current.costume_1})
-                                                is set in this preset and
-                                                overrides Body, Head and Make in game
-                                                (Puchi-chara still shows). Set
-                                                Full body to the default (ID 0)
-                                                to show them.
-                                            </p>
-                                        {/if}
-
-                                        {#if slotItems(slot.key).length === 0}
-                                            <p
-                                                class="text-xs text-muted-foreground"
-                                            >
-                                                No items for this slot yet.
-                                            </p>
-                                        {:else}
-                                            <div
-                                                class="overflow-y-auto rounded-md border p-2"
-                                                style="display:grid;grid-template-columns:repeat(auto-fill,{PICKER_BUTTON_SIZE}px);gap:0.5rem;max-height:24rem;justify-content:center;"
+                                            <select
+                                                id="costume-{slot.key}"
+                                                class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-xs"
+                                                bind:value={current[slot.field]}
                                             >
                                                 {#each slotItems(slot.key) as item (item.id)}
-                                                    <button
-                                                        type="button"
+                                                    <option
+                                                        value={item.id}
                                                         disabled={isLocked(
                                                             slot.key,
                                                             item.id,
                                                         )}
-                                                        onclick={() =>
-                                                            (current[
-                                                                slot.field
-                                                            ] = item.id)}
-                                                        class="flex items-center justify-center overflow-hidden rounded-md border-2 bg-white transition-[border-color] hover:scale-105 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100 {item.id ===
-                                                        current[slot.field]
-                                                            ? 'border-primary'
-                                                            : 'border-transparent'}"
-                                                        style="width:{PICKER_BUTTON_SIZE}px;height:{PICKER_BUTTON_SIZE}px;"
-                                                        title={isLocked(
+                                                        >{item.name}{isDanLocked(
                                                             slot.key,
                                                             item.id,
                                                         )
-                                                            ? isDanLocked(
-                                                                  slot.key,
-                                                                  item.id,
-                                                              )
-                                                                ? 'Dan costume: clear a dan course in Waddamburo and display its rank on your profile to unlock it'
-                                                                : 'Not earned yet: a reward shop item, an AI battle reward or a title reward'
-                                                            : `ID: ${item.id}`}
-                                                        aria-label="{slot.label} {item.id}"
+                                                            ? ' (clear a dan course to unlock)'
+                                                            : isUnearned(
+                                                                    slot.key,
+                                                                    item.id,
+                                                                )
+                                                              ? ' (not earned yet)'
+                                                              : ''}</option
                                                     >
-                                                        <span
-                                                            style={sprite(item, slot.key)}
-                                                        ></span>
-                                                    </button>
                                                 {/each}
-                                            </div>
-                                        {/if}
-                                    </div>
+                                            </select>
+                                        </div>
+                                    {/each}
+                                </div>
+
+                                {#if current.costume_1 !== 0}
+                                    <p
+                                        class="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
+                                    >
+                                        A Full body costume is set in this
+                                        preset and overrides Body, Head and Make
+                                        in game (Puchi-chara still shows). Set
+                                        Full body to Plain Don to show them.
+                                    </p>
                                 {/if}
-                            {/each}
 
-                            <input
-                                type="hidden"
-                                name="active_preset"
-                                value={worn}
-                            />
-                            {#each sets as set, i (i)}
-                                {#each SLOTS as slot (slot.key)}
-                                    <input
-                                        type="hidden"
-                                        name="presets[{i}][{slot.field}]"
-                                        value={set[slot.field]}
-                                    />
+                                <input
+                                    type="hidden"
+                                    name="active_preset"
+                                    value={worn}
+                                />
+                                {#each sets as set, i (i)}
+                                    {#each SLOTS as slot (slot.key)}
+                                        <input
+                                            type="hidden"
+                                            name="presets[{i}][{slot.field}]"
+                                            value={set[slot.field]}
+                                        />
+                                    {/each}
                                 {/each}
-                            {/each}
 
-                            <div aria-live="polite">
-                                {#each Object.values(errors) as message}
-                                    <InputError {message} />
-                                {/each}
-                            </div>
+                                <div aria-live="polite">
+                                    {#each Object.values(errors) as message (message)}
+                                        <InputError {message} />
+                                    {/each}
+                                </div>
 
-                            <Button
-                                type="submit"
-                                disabled={processing}
-                                data-test="update-costumes-button"
-                            >
-                                Save costumes
-                            </Button>
-                        {/snippet}
-                    </Form>
+                                <Button
+                                    type="submit"
+                                    disabled={processing}
+                                    data-test="update-costumes-button"
+                                >
+                                    Save costumes
+                                </Button>
+                            {/snippet}
+                        </Form>
+                    {/if}
                 </section>
             </div>
         </div>
