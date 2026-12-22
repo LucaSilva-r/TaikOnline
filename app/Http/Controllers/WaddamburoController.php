@@ -718,7 +718,7 @@ class WaddamburoController extends Controller
             'account_name' => $player->user?->name,
             // The account's custom Don-chan (a transparent PNG), for the game's account picker.
             'avatar' => $player->user?->avatar,
-            // Name-board title (RESTRICTED while banned, so every screen shows it) and plate (0 wood, 1 rainbow, 2 gold, 3 purple).
+            // Name-board title (RESTRICTED while banned, so every screen shows it) and plate (0 wood, 1 rainbow, 2 gold, 3 purple; from 4 Nijiiro's).
             'title' => $player->activeBan() !== null ? 'RESTRICTED' : $cosmetics?->title,
             'title_plate' => (int) ($cosmetics?->titleplate_id ?? 0),
             'dan_rank' => $dan['rank'] ?? 0,
@@ -733,6 +733,8 @@ class WaddamburoController extends Controller
             'locked' => $locked,
             // Earned rewards not shown yet: Song Select's menu offers their animation (reward_shop) while there are some.
             'pending_rewards' => app(WaddamburoUnlocks::class)->pending($player),
+            // Nijiiro's AI battle rewards: the win count up to which a game handed them out.
+            'nijiiro_rewards_seen' => (int) ($cosmetics?->wdb_nijiiro_rewards_seen ?? 0),
             'look' => [
                 'costume' => $visibleCostume($equipped),
                 // The entry's three costume sets: [kigurumi, head, body, puchi, make] each.

@@ -5,13 +5,16 @@ namespace App\Http\Controllers;
 use App\Enums\TaikoGameVersion;
 use App\Events\WdbProfileChanged;
 use App\GameProtocol\Support\ItemShopCatalog;
+use App\GameProtocol\Support\TaikoTitleCatalog;
 use App\Http\Middleware\AuthenticateWaddamburo;
 use App\Models\Player;
 use App\Models\PlayerCosmetic;
 use App\Models\PlayerShopItem;
 use App\Models\Song;
+use App\Services\WaddamburoDanRank;
 use App\Services\WaddamburoMedals;
 use App\Services\WaddamburoShopPool;
+use App\Services\WaddamburoTitles;
 use App\Services\WaddamburoUnlocks;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -95,6 +98,54 @@ class WaddamburoShopController extends Controller
         $unlocks->markSeen(Player::query()->findOrFail($baid), $items);
 
         return response()->json(['result' => 'ok']);
+    }
+
+    /**
+     * Nijiiro's AI battle rewards on the player's one profile: the win count up to which the game handed them out, and
+     * the title or costume put on from them (into a preset, worn from then on). What is not the player's to wear is
+     * refused and named: a win counts once its replay is verified, so the game asks again later.
+     */
+    public function nijiiroRewards(Request $request, WaddamburoUnlocks $unlocks, WaddamburoTitles $titles, TaikoTitleCatalog $catalog): JsonResponse
+    {
+        $player = Player::query()->findOrFail($this->baid($request));
+        $input = $request->validate([
+            'seen' => ['required', 'integer', 'min:0', 'max:100000'],
+            'title_id' => ['nullable', 'integer'],
+            'costume' => ['nullable', 'array', 'size:5'],
+            'costume.*' => ['integer', 'min:0', 'max:65535'],
+            'preset' => ['nullable', 'integer', 'min:0', 'max:'.(PlayerCosmetic::PRESET_COUNT - 1)],
+        ]);
+        $cosmetic = PlayerCosmetic::resolve((int) $player->baid, PlayerCosmetic::WADDAMBURO);
+        $cosmetic->wdb_nijiiro_rewards_seen = max((int) $cosmetic->wdb_nijiiro_rewards_seen, (int) $input['seen']);
+        $refused = [];
+        if (isset($input['title_id'])) {
+            $title = $catalog->find(PlayerCosmetic::WADDAMBURO, (int) $input['title_id']);
+            if ($title !== null && (! $unlocks->earnedOnly($player) || in_array($title['id'], $titles->owned($player), true))) {
+                $cosmetic->title = $title['name'];
+                $cosmetic->titleplate_id = $title['plate'];
+            } else {
+                $refused[] = 'title';
+            }
+        }
+        if (isset($input['costume'])) {
+            // Kigurumi, head, body, face, puchi: the columns' order.
+            $costume = array_combine(array_map(fn (int $slot): string => "costume_{$slot}", range(1, 5)), array_map('intval', array_values($input['costume'])));
+            $danLocked = app(WaddamburoDanRank::class)->selected($player, $cosmetic) === null;
+            $locked = $unlocks->locked($player);
+            if ($costume === WaddamburoUnlocks::visibleCostume($costume, $locked, $danLocked)) {
+                $presets = $cosmetic->normalizedPresets();
+                $preset = (int) ($input['preset'] ?? min((int) $cosmetic->active_costume_preset, PlayerCosmetic::PRESET_COUNT - 1));
+                // A saved item the game showed as none (locked now) stays, as in the costume editor.
+                $visible = WaddamburoUnlocks::visibleCostume($presets[$preset], $locked, $danLocked);
+                $presets[$preset] = array_replace($presets[$preset], array_diff_assoc($costume, $visible));
+                $cosmetic->fill([...$presets[$preset], 'costume_presets' => $presets, 'active_costume_preset' => $preset]);
+            } else {
+                $refused[] = 'costume';
+            }
+        }
+        $cosmetic->save();
+
+        return response()->json(['result' => 'ok', 'refused' => $refused]);
     }
 
     /** The account's own card, or a cabinet's card by its baid. */

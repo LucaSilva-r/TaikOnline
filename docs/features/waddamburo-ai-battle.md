@@ -54,3 +54,17 @@ Apply the additive schema migration with the normal deployment migration step
 
 The rank 10+ challenge folder and actual reward grants (titles, songs, costumes)
 are not implemented. This change keeps verified win totals for that work.
+
+## Nijiiro's win rewards
+
+The Nijiiro frontend hands out its own rewards at the same wins
+(`WaddamburoUnlocks::NIJIIRO_AI_BATTLE_REWARDS`). They go on Waddamburo's one
+cosmetics row: Nijiiro numbers costumes and titles as Green does and adds to them,
+and the game shows the default for a part its release lacks. Costumes and puchi lock
+in "Only what I earned" until the wins are verified; the titles are then in the
+website's official titles too (`title-catalog.json`, range `waddamburo`).
+
+`PUT /api/wdb/rewards/nijiiro` (`seen`, `title_id`, `costume`, `preset`; cabinets add
+`baid`) records the win count handed out (`wdb_nijiiro_rewards_seen`, in the profile
+as `nijiiro_rewards_seen`) and wears a title or costume. It answers what it `refused`:
+the game shows a reward before its win is verified, and asks again.

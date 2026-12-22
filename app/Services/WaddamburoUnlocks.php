@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\File;
 /**
  * Waddamburo's "Only what I earned" mode: what a player has not earned yet. Only items with a known way to earn
  * them in Green lock (research/wiki in the lab repo): the goods Green's reward shop sold, every season, and the AI battle
- * win rewards, and what Green's condition titles give (green_reward_table.json: title → song, tone, costume parts);
+ * win rewards (Green's and Nijiiro's), and what Green's condition titles give (green_reward_table.json: title → song, tone, costume parts);
  * and the goods with no way to earn them in Green that Waddamburo's shop sells by the day (WaddamburoShopPool: Katsu
  * Medal goods, older versions', expired campaigns'), and the collab puchi of Waddamburo's events (WaddamburoEvents); everything else stays
  * free (the other puchi, tones 6+; every make but the plain face is a Katsu good). Owned: bought in Waddamburo's
@@ -37,6 +37,16 @@ class WaddamburoUnlocks
         [4, 118, 175], // body アフロディーテー
         [1, 826, 225], // アムピト♢リーテー
         [5, 104, 275], // head ふきだし
+    ];
+
+    /**
+     * Nijiiro's AI battle rewards: [type (0 a title), id, total wins] (its reward table, release type 42), on the same
+     * wins as Green's. Its three songs (2, 125 and 250 wins) are not locked: Nijiiro's songs never are.
+     */
+    public const NIJIIRO_AI_BATTLE_REWARDS = [
+        [0, 781, 1], [0, 782, 10], [7, 127, 25], [0, 783, 50], [3, 153, 75], [0, 784, 100], [0, 785, 150], [7, 125, 175],
+        [0, 786, 200], [0, 787, 300], [3, 151, 350], [0, 788, 400], [0, 789, 500], [0, 790, 600], [3, 152, 765],
+        [7, 126, 876], [0, 791, 1000], [0, 792, 2000], [0, 793, 3000], [0, 794, 4000], [0, 795, 5000], [0, 796, 10000],
     ];
 
     /** The reward table's columns → item type. */
@@ -170,6 +180,11 @@ class WaddamburoUnlocks
         foreach (self::AI_BATTLE_REWARDS as [$type, $id]) {
             $items["{$type}:{$id}"] = [$type, $id];
         }
+        foreach (self::NIJIIRO_AI_BATTLE_REWARDS as [$type, $id]) {
+            if ($type !== 0) {
+                $items["{$type}:{$id}"] = [$type, $id];
+            }
+        }
         foreach ($this->titleRewards() as [$type, $id]) {
             $items["{$type}:{$id}"] = [$type, $id];
         }
@@ -229,6 +244,11 @@ class WaddamburoUnlocks
         }
         $wins = app(WaddamburoAiBattles::class)->progress((int) $player->baid)['wins'];
         foreach (self::AI_BATTLE_REWARDS as [$type, $id, $needed]) {
+            if ($wins >= $needed) {
+                $owned[$type][] = $id;
+            }
+        }
+        foreach (self::NIJIIRO_AI_BATTLE_REWARDS as [$type, $id, $needed]) {
             if ($wins >= $needed) {
                 $owned[$type][] = $id;
             }

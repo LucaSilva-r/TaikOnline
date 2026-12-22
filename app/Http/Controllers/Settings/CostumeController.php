@@ -37,7 +37,7 @@ class CostumeController extends Controller
         $activePreset = 0;
         $title = '';
         $titlePlateId = 0;
-        $officialTitles = $version instanceof TaikoGameVersion ? $titleCatalog->titles($version) : [];
+        $officialTitles = $version instanceof TaikoGameVersion ? $titleCatalog->titles($request->attributes->get('cosmeticVersion') ?? $version) : [];
         $officialTitleId = 0;
 
         if ($card !== null && $supported && $version instanceof TaikoGameVersion) {
@@ -46,7 +46,7 @@ class CostumeController extends Controller
             $activePreset = min((int) $cosmetic->active_costume_preset, PlayerCosmetic::PRESET_COUNT - 1);
             $title = $cosmetic->title ?? '';
             $titlePlateId = (int) $cosmetic->titleplate_id;
-            $officialTitleId = $titleCatalog->selectedTitleId($version, $title, $titlePlateId);
+            $officialTitleId = $titleCatalog->selectedTitleId($request->attributes->get('cosmeticVersion') ?? $version, $title, $titlePlateId);
         }
 
         $isWaddamburo = $request->attributes->get('taikoVersionIsWaddamburo') === true;

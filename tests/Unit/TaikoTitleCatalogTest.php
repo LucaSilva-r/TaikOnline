@@ -54,3 +54,11 @@ it('contains only title plates supported by GEN 3', function (): void {
     expect(min($plates))->toBe(0)
         ->and(max($plates))->toBe(3);
 });
+
+it('gives Waddamburo Nijiiro\'s titles too, and Green none of them', function (): void {
+    $catalog = titleCatalog();
+
+    expect($catalog->find('waddamburo', 781))->toBe(['id' => 781, 'name' => '電脳進化 Ver.1.0', 'plate' => 4])
+        ->and($catalog->find('waddamburo', 760))->not->toBeNull()
+        ->and($catalog->find(TaikoGameVersion::Green, 781))->toBeNull();
+});

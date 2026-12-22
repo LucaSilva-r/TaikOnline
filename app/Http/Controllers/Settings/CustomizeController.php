@@ -136,7 +136,7 @@ class CustomizeController extends Controller
             abort(404);
         }
 
-        $title = $catalog->find($version, (int) $request->validated('title_id'));
+        $title = $catalog->find($request->attributes->get('cosmeticVersion') ?? $version, (int) $request->validated('title_id'));
         abort_if($title === null, 422);
 
         $card = GameCard::query()

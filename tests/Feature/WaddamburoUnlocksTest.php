@@ -114,3 +114,46 @@ it('does not count wearing an official title as earning it, and earned-only wear
     $this->actingAs($user)->get('/waddamburo/settings/costumes')->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('officialTitles', fn ($titles) => collect($titles)->pluck('id')->all() === [106]));
 });
+
+it('puts Nijiiro\'s AI battle rewards on the one profile, once the wins are verified', function (): void {
+    $user = User::factory()->create();
+    $player = Player::query()->create(['user_id' => $user->id]);
+    GameCard::query()->create(['access_code' => '12345678901234567892', 'baid' => $player->baid]);
+    PlayerCosmetic::create(['baid' => $player->baid, 'game_version' => 'waddamburo', 'wdb_earned_only' => true, 'title' => 'mine',
+        'costume_presets' => [['costume_4' => 3], ['costume_4' => 3]]]);
+    $wins = 74;
+    $this->mock(WaddamburoAiBattles::class, function ($mock) use (&$wins): void {
+        $mock->shouldReceive('progress')->andReturnUsing(function () use (&$wins): array {
+            return ['points' => 0, 'wins' => $wins, 'rank' => 0, 'points_to_next' => 1];
+        });
+    });
+    $token = $user->createToken('nijiiro', ['wdb'])->plainTextToken;
+    $me = fn () => $this->withToken($token)->getJson('/api/wdb/me')->assertOk();
+    $wear = fn (array $body) => $this->withToken($token)->putJson('/api/wdb/rewards/nijiiro', $body);
+
+    $me()->assertJsonPath('nijiiro_rewards_seen', 0)
+        ->assertJsonPath('locked.kigurumi', fn (array $ids) => in_array(153, $ids, true))
+        ->assertJsonPath('locked.puchi', fn (array $ids) => ! in_array(127, $ids, true) && in_array(125, $ids, true));
+
+    // The 75th win is not verified yet: its costume waits, the title of the 50th is worn.
+    $wear(['seen' => 75, 'title_id' => 783, 'costume' => [153, 0, 0, 0, 0], 'preset' => 1])->assertOk()->assertJsonPath('refused', ['costume']);
+    $me()->assertJsonPath('nijiiro_rewards_seen', 75)->assertJsonPath('title', '電脳進化 Ver.1.2')->assertJsonPath('title_plate', 4)
+        ->assertJsonPath('look.costume', [0, 0, 0, 0, 0]);
+
+    $wins = 75;
+    $wear(['seen' => 0, 'costume' => [153, 0, 0, 0, 0], 'preset' => 1])->assertOk()->assertJsonPath('refused', []);
+    $me()->assertJsonPath('nijiiro_rewards_seen', 75)->assertJsonPath('look.costume', [153, 0, 0, 0, 0])
+        ->assertJsonPath('look.presets.1', [153, 0, 0, 0, 0])
+        // Green's reward animation is not shown Nijiiro's.
+        ->assertJsonPath('pending_rewards', fn (array $rewards) => ! in_array(153, array_column($rewards, 'id'), true));
+
+    // A locked make saved before (shown as none) stays in both sets.
+    expect(array_column(PlayerCosmetic::resolve($player->baid, 'waddamburo')->costume_presets, 'costume_4'))->toBe([3, 3, 0]);
+
+    // A title declined in the game can be worn on the website, one not won cannot.
+    $official = fn (int $id) => $this->actingAs($user)->patch('/waddamburo/settings/donchan-official-title', ['title_id' => $id]);
+    $official(782)->assertRedirect();
+    $me()->assertJsonPath('title', '電脳進化 Ver.1.1');
+    $official(784)->assertStatus(422);
+    $wear(['seen' => 0, 'title_id' => 784])->assertJsonPath('refused', ['title']);
+});

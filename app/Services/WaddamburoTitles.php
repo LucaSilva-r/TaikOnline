@@ -142,11 +142,15 @@ class WaddamburoTitles
         return count(array_filter($charts, fn (string $chart): bool => ($info[$chart]['genre'] ?? null) === $genre));
     }
 
-    /** @return list<int> titles the player has: earned here or on a Green cabinet */
+    /** @return list<int> titles the player has: earned here, on a Green cabinet, or by AI battle wins (Nijiiro's) */
     public function owned(Player $player): array
     {
+        $wins = app(WaddamburoAiBattles::class)->progress((int) $player->baid)['wins'];
+        $won = array_column(array_filter(WaddamburoUnlocks::NIJIIRO_AI_BATTLE_REWARDS,
+            fn (array $reward): bool => $reward[0] === 0 && $wins >= $reward[2]), 1);
+
         return array_map('intval', $player->cosmetics()->whereIn('game_version', [PlayerCosmetic::WADDAMBURO, TaikoGameVersion::Green->value])
-            ->pluck('unlocked_titles')->flatten()->filter()->all());
+            ->pluck('unlocked_titles')->flatten()->filter()->merge($won)->all());
     }
 
     /**
