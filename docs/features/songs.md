@@ -187,6 +187,8 @@ them. The clone and its copy of the taiko-song-database live in `storage/app/com
 - A dan course accepts a community chart that has the note count the course asks for.
 - The first run reads the whole history, so players' old copies count too (about 10 minutes). A run that would remove more than 5% of the songs
   stops and notifies the admins; `--force` applies it.
+- `GET /api/wdb/ranked-charts` (public, cached) gives the game the first 8 bytes of every ranked community chart's hash: scores on
+  them upload even with the player's custom uploads off, unless a `donotupload` file blocks them.
 
 ## Admin UI
 

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Enums\UserRole;
+use App\Http\Controllers\WaddamburoController;
 use App\Http\Controllers\WaddamburoDanController;
 use App\Models\Player;
 use App\Models\User;
@@ -54,6 +55,7 @@ class SyncCommunityCommand extends Command
             ->chunkById(500, fn ($plays) => $scorer->rescore($plays));
         Player::query()->whereIn('baid', $links['players'])->get()->each(fn (Player $player) => $aggregates->recompute($player));
         Cache::forget(WaddamburoDanController::CATALOGUE_KEY);
+        Cache::forget(WaddamburoController::RANKED_CHARTS_KEY);
         if ($result === null) {
             $this->info('The community repository has nothing new.');
         } else {

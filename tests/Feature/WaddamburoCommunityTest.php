@@ -267,6 +267,15 @@ it('keeps the charts of today of a song with several files', function (): void {
         ->and(WdbChart::query()->where('source', 'Tja')->orderBy('note_count')->pluck('note_count')->all())->toBe([3, 4]);
 });
 
+it('lists the ranked charts by the start of their hashes', function (): void {
+    community_commit('Song.tja', 'Song|0|1212');
+    community_sync();
+    WdbChart::query()->create(['sha256' => str_repeat('9', 64), 'title' => 'Mine', 'source' => 'Tja', 'course' => 3]);
+
+    $this->get('/api/wdb/ranked-charts')->assertOk()->assertHeader('Content-Type', 'application/octet-stream')
+        ->assertContent(hex2bin(substr(community_current()->sha256, 0, 16)));
+});
+
 it('keeps the pages everyone sees alike, and shows a new play at once', function (): void {
     [$player, $other] = [community_player(), community_player()];
     community_commit('Song.tja', 'Song|0|1212');

@@ -47,6 +47,8 @@ use RuntimeException;
 /** The Waddamburo client API: login, card lookup, play and chart upload. */
 class WaddamburoController extends Controller
 {
+    public const RANKED_CHARTS_KEY = 'wdb-ranked-charts';
+
     /** Chart metadata newer than the first imports; filled in on charts that lack it. */
     public const LATER_METADATA = ['title_en', 'subtitle_en', 'difficulty', 'osu_beatmap_id', 'osu_beatmapset_id'];
 
@@ -232,6 +234,20 @@ class WaddamburoController extends Controller
         }
 
         return response()->json(['rankings' => $rankings]);
+    }
+
+    /**
+     * The community charts that rank, as the first 8 bytes of each hash: the game uploads scores on them even with custom
+     * uploads off, and looks them up itself rather than telling which charts a player has.
+     */
+    public function rankedCharts(): Response
+    {
+        // Base64: the cache may be a database's text column.
+        $hashes = Cache::flexible(self::RANKED_CHARTS_KEY, [600, 3600], fn (): string => base64_encode((string) hex2bin(
+            DB::table('wdb_charts')->whereNotNull('community_slot_id')->whereNotNull('ranked_at')->orderBy('sha256')
+                ->pluck('sha256')->map(fn (string $sha256): string => substr($sha256, 0, 16))->implode(''))));
+
+        return response(base64_decode($hashes), headers: ['Content-Type' => 'application/octet-stream']);
     }
 
     /**

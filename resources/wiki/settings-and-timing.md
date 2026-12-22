@@ -54,7 +54,7 @@ While Exclusive or ASIO output is running, Exclusive Period and ASIO Buffer also
 - **Arcade Timer & Song Number** shows the cabinet's timer, song number, and Free Play line. They don't count at home, and the game stays in Home mode.
 - **Mouse Controls:** the wheel moves like the rims in menus and seeks in replays; a left click is a don.
 - **Discord Status** shows what you're playing on your Discord profile while Discord runs on this PC.
-- **Upload Custom Songs** uploads scores, replays, and charts for new TJA and osu! plays. Plays made while it is off stay local permanently, even after turning it back on.
+- **Upload Custom Songs** uploads scores, replays, and charts for new TJA and osu! plays. Plays made while it is off stay local permanently, even after turning it back on. Charts ranked on TaikOnline (its Community charts of official songs) always upload, unless a `donotupload` file blocks them.
 - **Upload Disabled Banner** shows a line at the top when scores are not being uploaded (custom songs with uploads off, blocked charts, Auto Play).
 - **Retry Hold** sets how long the retry key (Q) is held before the song restarts. **Hide tutorial folders** removes the tutorial folders at home.
 
