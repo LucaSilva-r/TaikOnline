@@ -14,3 +14,9 @@ Schedule::command('app:record-player-rank-snapshots')
     ->withoutOverlapping();
 
 Schedule::command('model:prune', ['--model' => [BlockedEmail::class]])->daily();
+
+// The song database it reads updates at 15:00 UTC.
+Schedule::command('app:sync-community')
+    ->dailyAt('16:00')
+    ->when(fn (): bool => filled(config('services.waddamburo.community_repository')))
+    ->withoutOverlapping();

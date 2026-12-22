@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\PlayerController;
 use App\Http\Controllers\Admin\SongController;
 use App\Http\Controllers\Admin\WaddamburoCabinetController;
 use App\Http\Controllers\Admin\WaddamburoChartController;
+use App\Http\Controllers\Admin\WaddamburoCommunityController;
 use App\Http\Controllers\Admin\WaddamburoDanController as AdminWaddamburoDanController;
 use App\Http\Controllers\Admin\WaddamburoNoticeController;
 use App\Http\Controllers\BoardController;
@@ -125,6 +126,8 @@ Route::prefix('{taikoVersion}')
                 Route::patch('waddamburo-cabinets/{cabinet}/revoke', [WaddamburoCabinetController::class, 'revoke'])->name('waddamburo-cabinets.revoke');
                 Route::patch('waddamburo-cabinets/{cabinet}/disable', [WaddamburoCabinetController::class, 'disable'])->name('waddamburo-cabinets.disable');
                 Route::patch('waddamburo-cabinets/{cabinet}/enable', [WaddamburoCabinetController::class, 'enable'])->name('waddamburo-cabinets.enable');
+                Route::get('waddamburo-community', [WaddamburoCommunityController::class, 'index'])->name('waddamburo-community.index');
+                Route::patch('waddamburo-community/{song}', [WaddamburoCommunityController::class, 'update'])->name('waddamburo-community.update');
                 Route::get('waddamburo-dan', [AdminWaddamburoDanController::class, 'index'])->name('waddamburo-dan.index');
                 Route::patch('waddamburo-dan/{series}', [AdminWaddamburoDanController::class, 'update'])->name('waddamburo-dan.update');
                 Route::get('dan-dojo', [DanDojoController::class, 'index'])->name('dan-dojo.index');

@@ -37,8 +37,8 @@ RUN cd /tmp && chmod +x Waddamburo.AppImage && ./Waddamburo.AppImage --appimage-
 
 FROM php AS production
 
-# The private analyzer is a Python script the host puts in storage/analyzer/.
-RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
+# The private analyzer is a Python script the host puts in storage/analyzer/; git follows the community charts (app:sync-community).
+RUN apt-get update && apt-get install -y --no-install-recommends git python3 && rm -rf /var/lib/apt/lists/*
 
 # Match the host user that owns the bind-mounted storage directory.
 RUN usermod -u 1000 www-data && groupmod -g 1000 www-data

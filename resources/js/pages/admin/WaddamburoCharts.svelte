@@ -34,6 +34,9 @@
         has_notes: boolean;
         stock: boolean;
         ranked: boolean;
+        /** A community chart its file has replaced; retired: its scores left the board. */
+        old_version: boolean;
+        retired: boolean;
         plays_count: number;
     };
     type Song = {
@@ -393,6 +396,50 @@
                                                 class="h-5 shrink-0 px-1.5 text-[10px]"
                                                 >no notes</Badge
                                             >{/if}
+                                        {#if chart.old_version}
+                                            <Badge
+                                                variant="outline"
+                                                class="h-5 shrink-0 px-1.5 text-[10px]"
+                                                >old version</Badge
+                                            >
+                                            <Form
+                                                {...waddamburoChartRoutes.update.form(
+                                                    {
+                                                        ...taikoRouteParam(),
+                                                        chart: chart.id,
+                                                    },
+                                                )}
+                                                options={{
+                                                    preserveScroll: true,
+                                                    preserveState: true,
+                                                }}
+                                            >
+                                                {#snippet children({
+                                                    processing,
+                                                })}
+                                                    <input
+                                                        type="hidden"
+                                                        name="retired"
+                                                        value={chart.retired
+                                                            ? '0'
+                                                            : '1'}
+                                                    />
+                                                    <Button
+                                                        type="submit"
+                                                        size="sm"
+                                                        variant="ghost"
+                                                        class="h-5 px-1.5 text-xs"
+                                                        disabled={processing}
+                                                        title={chart.retired
+                                                            ? 'Put its scores back on the board'
+                                                            : 'Take its scores off the board (a broken version)'}
+                                                        >{chart.retired
+                                                            ? 'Restore'
+                                                            : 'Retire'}</Button
+                                                    >
+                                                {/snippet}
+                                            </Form>
+                                        {/if}
                                     </div>
                                     <div
                                         class="truncate font-mono text-xs text-muted-foreground"

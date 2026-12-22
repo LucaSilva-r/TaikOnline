@@ -205,14 +205,14 @@ class WaddamburoController extends Controller
             'charts' => ['required', 'array', 'max:10'],
             'charts.*' => ['string', 'regex:/\A[0-9a-f]{64}\z/'],
         ]);
-        $charts = WdbChart::query()->whereIn('sha256', $validated['charts'])->pluck('sha256', 'id');
+        $charts = WdbChart::query()->whereIn('sha256', $validated['charts'])->get(['id', 'sha256', 'community_slot_id', 'legacy_at']);
         $rankings = array_fill_keys($validated['charts'], []);
         $viewerBaid = $this->isCabinet($request) ? null : $request->user()->player?->baid;
-        foreach ($charts as $chartId => $sha256) {
+        foreach ($charts as $chart) {
             // ponytail: every mode and scoring version counts; filter by ranked/min_scoring_version later.
             // Normal scores only: 真打 plays score on another scale. Only plays the server scored.
-            $rankings[$sha256] = WdbPlay::query()
-                ->where('wdb_chart_id', $chartId)
+            $rankings[$chart->sha256] = WdbPlay::query()
+                ->whereIn('wdb_chart_id', $chart->boardIds())
                 ->whereNotNull('rescored_at')
                 ->visibleTo($viewerBaid)
                 ->whereRaw('(options & ?) = 0', [WdbPlay::SHINUCHI])
@@ -252,9 +252,13 @@ class WaddamburoController extends Controller
             ->where('wdb_plays.baid', $baid)
             ->whereNull('wdb_plays.hidden_at')
             ->whereNotNull('wdb_plays.rescored_at')
-            ->groupBy('wdb_charts.sha256')
+            // A community chart's best goes under every version of the chart: the player may have any of them.
+            ->join('wdb_charts AS versions', fn ($join) => $join->on('versions.id', '=', 'wdb_charts.id')
+                ->orOn(fn ($slot) => $slot->on('versions.community_slot_id', '=', 'wdb_charts.community_slot_id')
+                    ->whereNull('versions.legacy_at')->whereNull('wdb_charts.legacy_at')))
+            ->groupBy('versions.sha256')
             // The best normal score (真打 ones are on another scale); a crown from any play.
-            ->selectRaw('wdb_charts.sha256, MAX(CASE WHEN (wdb_plays.options & '.WdbPlay::SHINUCHI.') = 0 THEN wdb_plays.score END) AS score, '
+            ->selectRaw('versions.sha256, MAX(CASE WHEN (wdb_plays.options & '.WdbPlay::SHINUCHI.') = 0 THEN wdb_plays.score END) AS score, '
                 .'MAX(CASE WHEN wdb_plays.cleared AND wdb_plays.miss = 0 THEN 2 WHEN wdb_plays.cleared THEN 1 ELSE 0 END) AS crown')
             ->get()
             ->map(fn ($best): array => [
@@ -510,7 +514,7 @@ class WaddamburoController extends Controller
             $chart = $charts[$play['chart_sha256']] ??= WdbChart::query()->firstOrCreate(['sha256' => $play['chart_sha256']]);
             $replayHash = WaddamburoReplay::hash($replay);
             // Another player's inputs: kept hidden (a moderator can restore it), and the uploader is not told.
-            $original = WdbPlay::query()->where('wdb_chart_id', $chart->id)->where('replay_hash', $replayHash)
+            $original = WdbPlay::query()->whereIn('wdb_chart_id', $chart->boardIds())->where('replay_hash', $replayHash)
                 ->where('baid', '!=', $baid)->oldest()->first(['id', 'baid']);
             $stored = WdbPlay::query()->firstOrCreate(['id' => $play['id']], [
                 'baid' => $baid,
@@ -641,7 +645,10 @@ class WaddamburoController extends Controller
             $chart->{$column} ??= $validated[$column] ?? null;
         }
         $chart->save();
-        WaddamburoSongs::attach([['wdb_chart_id' => $chart->id, ...$validated]]);
+        // A community chart is filed by the Community sync, not as a custom song of that title.
+        if ($chart->community_slot_id === null) {
+            WaddamburoSongs::attach([['wdb_chart_id' => $chart->id, ...$validated]]);
+        }
         // The plays that came before their chart score now.
         $changed = $scorer->rescore($chart->plays()->whereNull('rescored_at')->get())['players'];
         Player::query()->whereIn('baid', $changed)->get()->each(fn (Player $player) => $aggregates->recompute($player));

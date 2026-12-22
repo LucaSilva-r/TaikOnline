@@ -117,8 +117,12 @@ class WdbDanCourse extends Model
         return DB::table('wdb_dan_disabled_series')->pluck('series')->all();
     }
 
-    /** The official charts of these songs from this series' source, by song key and course. */
-    public static function officialCharts(Collection $songKeys, string $series): Collection
+    /**
+     * The charts that count for these songs in this series, by song key and course: the official ones from its source, and
+     * the community repository's of the song (community: every version of the file's chart, note_count to compare: see countFor).
+     * Those are the same for every series: a caller going through them all passes communityCharts() once.
+     */
+    public static function countedCharts(Collection $songKeys, string $series, ?Collection $community = null): Collection
     {
         return DB::table('wdb_chart_song')
             ->join('wdb_songs', 'wdb_songs.id', '=', 'wdb_chart_song.wdb_song_id')
@@ -128,8 +132,32 @@ class WdbDanCourse extends Model
             ->whereIn('wdb_songs.song_key', $songKeys)
             ->where('wdb_charts.is_stock', true)
             ->whereNull('wdb_charts.legacy_at')
-            ->get(['wdb_songs.song_key', 'wdb_charts.course', 'wdb_charts.sha256'])
+            ->get(['wdb_songs.song_key', 'wdb_charts.course', 'wdb_charts.sha256', 'wdb_charts.note_count', DB::raw('FALSE AS community')])
+            ->concat($community ?? self::communityCharts($songKeys))
             ->groupBy(fn (object $chart): string => $chart->song_key."\0".$chart->course);
+    }
+
+    /** The community repository's charts of these songs, for countedCharts(). */
+    public static function communityCharts(Collection $songKeys): Collection
+    {
+        return DB::table('wdb_community_songs')
+            ->join('wdb_community_slots', 'wdb_community_slots.wdb_community_song_id', '=', 'wdb_community_songs.id')
+            ->join('wdb_charts', 'wdb_charts.community_slot_id', '=', 'wdb_community_slots.id')
+            ->whereIn('wdb_community_songs.song_key', $songKeys)->whereNull('wdb_charts.legacy_at')
+            ->get(['wdb_community_songs.song_key', 'wdb_community_slots.course', 'wdb_charts.sha256', 'wdb_charts.note_count', DB::raw('TRUE AS community')]);
+    }
+
+    /**
+     * The hashes that count for a course's song, of countedCharts(): a community chart only while it has the notes the course
+     * asks for (its requirements are made for them).
+     *
+     * @return Collection<int, string>
+     */
+    public static function countFor(Collection $charts, WdbDanCourseSong $song): Collection
+    {
+        return $charts->get($song->song_key."\0".$song->course, collect())
+            ->filter(fn (object $chart): bool => ! $chart->community || (int) $chart->note_count === (int) $song->notes)
+            ->pluck('sha256')->unique()->values();
     }
 
     protected function casts(): array

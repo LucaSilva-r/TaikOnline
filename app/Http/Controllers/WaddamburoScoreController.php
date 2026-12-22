@@ -41,7 +41,7 @@ class WaddamburoScoreController extends Controller
         $bests = WdbPlay::query()
             ->fromSub(WdbPlay::query()->select(self::COLUMNS)
                 ->selectRaw('ROW_NUMBER() OVER (PARTITION BY baid ORDER BY score DESC, played_at ASC) AS player_best')
-                ->where('wdb_chart_id', $chart->id)
+                ->whereIn('wdb_chart_id', $chart->boardIds())
                 ->whereNotNull('rescored_at')
                 ->visibleTo($baid)
                 ->whereRaw('(options & ?) '.($request->boolean('shinuchi') ? '<>' : '=').' 0', [WdbPlay::SHINUCHI]), 'wdb_plays')
@@ -72,7 +72,7 @@ class WaddamburoScoreController extends Controller
         $baid = $this->baid($request);
         abort_if($baid === null, 404);
         $plays = $chart === null ? collect() : WdbPlay::query()->select(self::COLUMNS)
-            ->where('wdb_chart_id', $chart->id)->where('baid', $baid)->visibleTo($baid)
+            ->whereIn('wdb_chart_id', $chart->boardIds())->where('baid', $baid)->visibleTo($baid)
             ->orderByDesc('score')->orderByDesc('played_at')->limit(100)
             ->with('player.user')->get();
 

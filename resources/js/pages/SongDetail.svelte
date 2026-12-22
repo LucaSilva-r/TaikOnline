@@ -40,6 +40,8 @@
         score_rank: number;
         crown: number;
         precision: number | null;
+        /** The best play was on an earlier version of a community chart, with other notes. */
+        older_chart?: boolean;
         /** Waddamburo: the best play's counts (rolls beside the chart's most, null when not known yet). */
         counts?: {
             good: number;
@@ -67,6 +69,8 @@
         shinuchi_entries?: LeaderboardEntry[];
         /** Boards of the legacy charts this one replaced (played before Waddamburo read it right). */
         legacy?: Difficulty[];
+        /** A legacy chart that is a retired version of a community chart. */
+        is_retired?: boolean;
         /** A legacy chart with no current chart of its course. */
         is_legacy?: boolean;
     };
@@ -333,6 +337,12 @@
                             class="truncate text-sm font-medium hover:underline"
                             >{entry.player_name}</span
                         >
+                        {#if entry.older_chart}<Badge
+                                variant="outline"
+                                class="shrink-0 text-[10px]"
+                                title="Played before this chart's notes were edited"
+                                >Older chart</Badge
+                            >{/if}
                     </span>
                     {#if entry.counts}
                         <!-- Good / Ok / Bad in the game's colours (良 orange, 可 white, 不可 blue). -->
@@ -696,7 +706,12 @@
                                     class="cursor-pointer px-5 py-3 text-sm text-muted-foreground hover:text-foreground"
                                 >
                                     Legacy scores · {legacyPlayers(difficulty)} players,
-                                    played before branching (normal route only), unranked
+                                    {(difficulty.legacy ?? []).every(
+                                        (old) => old.is_retired,
+                                    )
+                                        ? 'on a retired version of the chart'
+                                        : 'played before branching (normal route only)'},
+                                    unranked
                                 </summary>
                                 {#each difficulty.legacy ?? [] as old (old.id)}
                                     <div class="divide-y border-t opacity-80">

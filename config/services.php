@@ -31,6 +31,10 @@ return [
     // Waddamburo's scorer (the game binary's --rescore mode): plays are scored from their replays with it.
     'waddamburo' => [
         'scorer' => env('WADDAMBURO_SCORER'),
+        // The clone of the community chart repository app:sync-community follows (no audio), and its copy of the song database.
+        'community' => env('WADDAMBURO_COMMUNITY', storage_path('app/community')),
+        // Its git URL; without one nothing is followed.
+        'community_repository' => env('WADDAMBURO_COMMUNITY_REPOSITORY'),
         // The private analyzer: read when it runs, so replacing the file needs no deploy.
         'analyzer' => env('WADDAMBURO_ANALYZER', storage_path('analyzer/wdb-analyze')),
     ],

@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\WaddamburoDanController as CatalogueController;
 use App\Models\WdbDanCourse;
 use App\Models\WdbDanCourseSong;
 use App\Models\WdbDanPlay;
 use App\Services\WaddamburoSongs;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -34,29 +36,37 @@ class WaddamburoDanController extends Controller
         $runs = WdbDanPlay::query()->groupBy('content_hash')->selectRaw('content_hash, COUNT(*) AS runs')->pluck('runs', 'content_hash');
         $disabled = WdbDanCourse::disabledSeries();
 
+        $community = WdbDanCourse::communityCharts($songKeys);
         $series = [];
         foreach (WdbDanCourse::SERIES as $id => $name) {
             if (! $courses->has($id)) {
                 continue;
             }
-            $charts = WdbDanCourse::officialCharts($songKeys, $id);
+            $charts = WdbDanCourse::countedCharts($songKeys, $id, $community);
             $rows = $courses[$id]->map(function (WdbDanCourse $course) use ($charts, $known, $titles, $runs): array {
                 $songs = $course->songs->map(function (WdbDanCourseSong $song) use ($charts, $known, $titles): array {
                     $key = $song->song_key."\0".$song->course;
+                    $counted = WdbDanCourse::countFor($charts, $song);
+                    $official = $charts->get($key, collect())->contains(fn (object $chart): bool => ! $chart->community);
 
                     return [
                         'song_key' => $song->song_key,
                         'title' => $titles[$song->song_key] ?? null,
                         'course' => (int) $song->course,
                         'notes' => (int) $song->notes,
-                        'status' => isset($charts[$key]) ? 'official' : (isset($known[$key]) ? 'custom' : 'none'),
+                        'status' => match (true) {
+                            $official => 'official',
+                            $counted->isNotEmpty() => 'community',
+                            isset($known[$key]) || isset($charts[$key]) => 'custom',
+                            default => 'none',
+                        },
                     ];
                 })->values();
 
                 return [
                     'level' => (int) $course->level,
                     'name' => $course->name,
-                    'open' => $songs->every(fn (array $song): bool => $song['status'] === 'official'),
+                    'open' => $songs->every(fn (array $song): bool => in_array($song['status'], ['official', 'community'], true)),
                     'runs' => (int) ($runs[$course->content_hash] ?? 0),
                     'songs' => $songs->all(),
                 ];
@@ -84,6 +94,8 @@ class WaddamburoDanController extends Controller
         } else {
             DB::table('wdb_dan_disabled_series')->insertOrIgnore(['series' => $series, 'created_at' => now(), 'updated_at' => now()]);
         }
+
+        Cache::forget(CatalogueController::CATALOGUE_KEY);
 
         return back();
     }

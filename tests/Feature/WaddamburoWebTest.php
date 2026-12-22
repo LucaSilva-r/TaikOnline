@@ -173,7 +173,7 @@ it('finds songs by English title, filters by source and names osu! difficulties 
     $this->actingAs($player->user);
     $this->get('/waddamburo/songs?q=senbon')->assertInertia(fn (Assert $page) => $page
         ->has('songs.data', 1)->where('songs.data.0.title_en', 'Senbonzakura')
-        ->where('songs.data.0.genre.label', 'Stock')->has('sources', 6));
+        ->where('songs.data.0.genre.label', 'Stock')->has('sources', 7));
     // Ranked songs are listed before anyone plays them.
     wdb_web_chart(['sha256' => str_repeat('3', 64), 'title' => 'Unplayed', 'source' => 'Nijiiro', 'is_stock' => true, 'course' => 3, 'ranked_at' => now()]);
     $this->get('/waddamburo/songs?source=Nijiiro')->assertInertia(fn (Assert $page) => $page

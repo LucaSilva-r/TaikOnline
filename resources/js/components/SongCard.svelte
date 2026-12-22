@@ -46,13 +46,19 @@
         wdb_nijiiro: 'bg-rose-500/15 text-rose-600 dark:text-rose-400',
         wdb_wii: 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-300',
         wdb_wiiu: 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-300',
+        wdb_community: 'bg-violet-500/15 text-violet-600 dark:text-violet-400',
         wdb_osulazer: 'bg-pink-500/15 text-pink-600 dark:text-pink-400',
         wdb_custom: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
         wdb_stock_nijiiro: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
     };
 
     function genreClass(value: string): string {
-        return genreStyles[value] ?? 'bg-muted text-muted-foreground';
+        // Most game songs have community charts too: their colour stays the game's.
+        return (
+            genreStyles[value] ??
+            genreStyles[value.replace(/_community$/, '')] ??
+            'bg-muted text-muted-foreground'
+        );
     }
 </script>
 

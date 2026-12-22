@@ -17,16 +17,27 @@ use App\Services\WaddamburoUploadWarnings;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class WaddamburoDanController extends Controller
 {
+    public const CATALOGUE_KEY = 'wdb-dan-catalogue';
+
     /**
      * The dan dojo catalogue: public, since it holds no player data and a client needs it to show which
-     * courses its library can play. A song's charts are the hashes that count for it: the official stock
-     * charts of that song and course. A course whose songs all match a player's library is playable.
+     * courses its library can play. A song's charts are the hashes that count for it: the official
+     * charts of that song and course, and the community repository's with the same notes. A course whose songs all match a player's library is playable.
      */
     public function catalogue(): JsonResponse
+    {
+        // Every game asks for it as it starts, and it is the same for all: kept as JSON, renewed in the background.
+        return JsonResponse::fromJsonString(Cache::flexible(self::CATALOGUE_KEY, [60, 600],
+            fn (): string => json_encode(['series' => $this->series()], JSON_THROW_ON_ERROR)));
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function series(): array
     {
         $courses = WdbDanCourse::query()->with('songs')->orderBy('level')->get()->groupBy('series');
         $songKeys = $courses->flatten(1)->flatMap(fn (WdbDanCourse $course) => $course->songs->pluck('song_key'))->unique();
@@ -34,12 +45,13 @@ class WaddamburoDanController extends Controller
             ->whereIn('song_key', $songKeys)->pluck('title', 'song_key');
         $disabled = WdbDanCourse::disabledSeries();
 
+        $community = WdbDanCourse::communityCharts($songKeys);
         $series = [];
         foreach (WdbDanCourse::SERIES as $id => $name) {
             if (! $courses->has($id) || in_array($id, $disabled, true)) {
                 continue;
             }
-            $charts = WdbDanCourse::officialCharts($songKeys, $id);
+            $charts = WdbDanCourse::countedCharts($songKeys, $id, $community);
             $series[] = [
                 'id' => $id,
                 'name' => $name,
@@ -54,13 +66,13 @@ class WaddamburoDanController extends Controller
                         'course' => $song->course,
                         'title' => $songs[$song->song_key] ?? null,
                         'notes' => $song->notes,
-                        'charts' => ($charts[$song->song_key."\0".$song->course] ?? collect())->pluck('sha256')->values(),
+                        'charts' => WdbDanCourse::countFor($charts, $song),
                     ])->values(),
                 ])->values(),
             ];
         }
 
-        return response()->json(['series' => $series]);
+        return $series;
     }
 
     /**
@@ -117,11 +129,11 @@ class WaddamburoDanController extends Controller
             if ($course === null || $course->songs->count() !== 3) {
                 continue;
             }
-            $allowed = WdbDanCourse::officialCharts($course->songs->pluck('song_key'), $course->series);
+            $allowed = WdbDanCourse::countedCharts($course->songs->pluck('song_key'), $course->series);
             $chartIds = [];
             foreach ($course->songs->values() as $index => $song) {
                 $sha = $play['songs'][$index]['sha256'];
-                if (! ($allowed[$song->song_key."\0".$song->course] ?? collect())->contains('sha256', $sha)) {
+                if (! WdbDanCourse::countFor($allowed, $song)->contains($sha)) {
                     continue 2;
                 }
                 $chartIds[$index] = WdbChart::query()->where('sha256', $sha)->value('id');

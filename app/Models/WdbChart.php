@@ -16,13 +16,75 @@ use Illuminate\Support\Facades\DB;
  * metadata. is_stock marks the official charts (unmodified Green and Nijiiro, and songs the Nijiiro
  * cabinet had at some point; see ImportWaddamburoChartsCommand), which are ranked; any other chart is unranked until an admin sets ranked_at. A legacy chart
  * (legacy_at) is one older clients played wrong (a 譜面分岐 chart as its normal route): unranked for good, its plays shown apart. difficulty is the chart's
- * own name where courses are not named (osu!); the osu ids link it on osu.ppy.sh.
+ * own name where courses are not named (osu!); the osu ids link it on osu.ppy.sh. A chart of the community repository has a slot
+ * (community_slot_id): the charts its file has had share one board (boardIds, BOARD_SQL), but for the retired ones (legacy_at).
  */
 #[Fillable(['sha256', 'notes', 'title', 'subtitle', 'title_en', 'subtitle_en', 'source', 'is_stock', 'course', 'level', 'roll_max', 'difficulty',
-    'osu_beatmap_id', 'osu_beatmapset_id', 'ranked_at', 'legacy_at'])]
+    'osu_beatmap_id', 'osu_beatmapset_id', 'ranked_at', 'legacy_at', 'community_slot_id', 'note_count', 'note_pattern'])]
 #[Hidden(['notes'])]
 class WdbChart extends Model
 {
+    /** The chart a play's board goes by, over wdb_charts left joined with joinBoards(): a community slot's current one, else its own. */
+    public const BOARD_SQL = 'CASE WHEN wdb_charts.legacy_at IS NULL THEN COALESCE(board_slots.wdb_chart_id, wdb_charts.id) ELSE wdb_charts.id END';
+
+    /** The slots BOARD_SQL reads. */
+    public static function joinBoards(Builder $query): Builder
+    {
+        return $query->leftJoin('wdb_community_slots AS board_slots', 'board_slots.id', '=', 'wdb_charts.community_slot_id');
+    }
+
+    /**
+     * The charts sharing this one's board: itself, and a community slot's others that were not retired.
+     *
+     * @return list<int>
+     */
+    public function boardIds(): array
+    {
+        if ($this->community_slot_id === null || $this->legacy_at !== null) {
+            return [(int) $this->id];
+        }
+
+        return self::query()->where('community_slot_id', $this->community_slot_id)->whereNull('legacy_at')->orderBy('id')->pluck('id')->all();
+    }
+
+    /**
+     * What a chart's canonical notes (Waddamburo's ChartHash.Serialize, unzipped) ask the player to hit: how many notes
+     * (a 譜面分岐 chart's master route) and an md5 of their kinds in order, the same for charts differing only in timing,
+     * scrolling or scoring. Null when they do not parse.
+     *
+     * @return array{int, string}|null
+     */
+    public static function judgedNotes(string $notes): ?array
+    {
+        $int = fn (int $at): int => strlen($notes) >= $at + 4 ? unpack('V', $notes, $at)[1] : PHP_INT_MAX;
+        // "WDBC", version, course, level, score init and diff, offset.
+        $at = 26;
+        $count = $int($at);
+        $hits = $at + 4;
+        if (! str_starts_with($notes, "WDBC\x01") || $count > strlen($notes)) {
+            return null;
+        }
+        $at = $hits + $count * 10;
+        // Long notes, timing, scroll, Go-Go and bar lines: a count, then that many entries of so many bytes.
+        foreach ([21, 24, 16, 9, 9] as $size) {
+            $entries = $int($at);
+            if ($entries > strlen($notes)) {
+                return null;
+            }
+            $at += 4 + $entries * $size;
+        }
+        $branched = substr($notes, $at, 4) === 'BRCH';
+        $kinds = '';
+        for ($index = 0; $index < $count; $index++) {
+            $route = $branched ? ord($notes[$at + 4 + $index]) : 0;
+            if ($route === 0 || $route === 3) {
+                $kinds .= $notes[$hits + $index * 10 + 8];
+            }
+        }
+
+        return [strlen($kinds), md5($kinds)];
+    }
+
     protected function casts(): array
     {
         return [

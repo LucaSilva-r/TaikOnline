@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\WdbChart;
+use App\Models\WdbCommunitySlot;
 use App\Models\WdbSong;
 use App\Services\WaddamburoRankAggregateService;
 use Illuminate\Database\Eloquent\Builder;
@@ -84,7 +85,9 @@ class WaddamburoChartController extends Controller
             ->join('wdb_charts', 'wdb_charts.id', '=', 'wdb_chart_song.wdb_chart_id')
             ->whereIn('wdb_song_id', $page->pluck('id'))
             ->select('wdb_chart_song.wdb_song_id', 'wdb_chart_song.source', 'wdb_charts.id', 'wdb_charts.sha256',
-                'wdb_charts.course', 'wdb_charts.level', 'wdb_charts.difficulty', 'wdb_charts.is_stock', 'wdb_charts.ranked_at')
+                'wdb_charts.course', 'wdb_charts.level', 'wdb_charts.difficulty', 'wdb_charts.is_stock', 'wdb_charts.ranked_at', 'wdb_charts.legacy_at')
+            ->selectSub(DB::table('wdb_community_slots')->selectRaw('wdb_community_slots.wdb_chart_id <> wdb_charts.id')
+                ->whereColumn('wdb_community_slots.id', 'wdb_charts.community_slot_id'), 'is_old_version')
             ->selectRaw('wdb_charts.notes IS NOT NULL AS has_notes')
             ->selectSub(DB::table('wdb_plays')->selectRaw('COUNT(*)')->whereColumn('wdb_plays.wdb_chart_id', 'wdb_charts.id'), 'plays_count')
             ->get()
@@ -113,6 +116,9 @@ class WaddamburoChartController extends Controller
                     'has_notes' => (bool) $rows->first()->has_notes,
                     'stock' => (bool) $rows->first()->is_stock,
                     'ranked' => $rows->first()->ranked_at !== null,
+                    // A community chart its file has replaced: it can be retired.
+                    'old_version' => (bool) $rows->first()->is_old_version,
+                    'retired' => $rows->first()->legacy_at !== null,
                     'plays_count' => (int) $rows->first()->plays_count,
                 ])->sortBy(['course', 'id'])->values()->all(),
             ]),
@@ -122,10 +128,18 @@ class WaddamburoChartController extends Controller
         ]);
     }
 
-    /** Ranks or unranks a chart, or marks it official (which ranks it) or custom (its ranking stays). */
+    /** Ranks or unranks a chart, marks it official (which ranks it) or custom (its ranking stays), or retires a community chart's old version. */
     public function update(Request $request, WdbChart $chart, WaddamburoRankAggregateService $aggregates): RedirectResponse
     {
-        $this->apply($this->validated($request), WdbChart::query()->whereKey($chart->id));
+        $changes = $this->validated($request);
+        if (array_key_exists('retired', $changes)) {
+            // Only a community chart its file no longer has: its scores leave the board, shown apart.
+            abort_unless($chart->community_slot_id !== null && WdbCommunitySlot::query()->whereKey($chart->community_slot_id)
+                ->where('wdb_chart_id', '<>', $chart->id)->exists(), 422);
+            $chart->update($changes['retired'] ? ['legacy_at' => now(), 'ranked_at' => null] : ['legacy_at' => null, 'ranked_at' => now()]);
+        } else {
+            $this->apply($changes, WdbChart::query()->whereKey($chart->id));
+        }
         $aggregates->recomputeChart($chart->id);
 
         return back();
@@ -142,12 +156,13 @@ class WaddamburoChartController extends Controller
         return back();
     }
 
-    /** @return array{ranked?: bool, official?: bool} */
+    /** @return array{ranked?: bool, official?: bool, retired?: bool} */
     private function validated(Request $request): array
     {
         $validated = $request->validate([
-            'ranked' => ['required_without:official', 'boolean'],
-            'official' => ['required_without:ranked', 'boolean'],
+            'ranked' => ['required_without_all:official,retired', 'boolean'],
+            'official' => ['required_without_all:ranked,retired', 'boolean'],
+            'retired' => ['sometimes', 'boolean'],
         ]);
 
         return array_map(fn (mixed $value): bool => filter_var($value, FILTER_VALIDATE_BOOLEAN), $validated);

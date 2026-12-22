@@ -285,17 +285,19 @@ class WaddamburoAiBattles
         $battles = $this->verified($baid)->join('wdb_ai_sessions', 'wdb_ai_sessions.id', '=', 'wdb_ai_battles.session_id')
             // Play order, not setup order: an offline battle's setup is only created when it uploads.
             ->where('eligible', true)->orderBy('wdb_plays.played_at')->orderBy('wdb_ai_sessions.sequence')
-            ->get(['wdb_ai_battles.id', 'wdb_ai_battles.wdb_chart_id', 'won', 'cleared', 'wdb_ai_battles.support_level', 'chart_level', 'wdb_plays.course', 'wdb_ai_battles.challenge']);
+            ->join('wdb_charts', 'wdb_charts.id', '=', 'wdb_ai_battles.wdb_chart_id')->tap(WdbChart::joinBoards(...))
+            ->selectRaw(WdbChart::BOARD_SQL.' AS board_id')
+            ->addSelect(['wdb_ai_battles.id', 'won', 'cleared', 'wdb_ai_battles.support_level', 'chart_level', 'wdb_plays.course', 'wdb_ai_battles.challenge'])->get();
         $points = 0;
         $won = [];
         foreach ($battles as $battle) {
             $earned = $battle->won && $battle->cleared && (int) $battle->support_level === 0
-                ? self::winPoints($points, (int) $battle->course, (int) $battle->chart_level, ! isset($won[$battle->wdb_chart_id]), (bool) $battle->challenge)
+                ? self::winPoints($points, (int) $battle->course, (int) $battle->chart_level, ! isset($won[$battle->board_id]), (bool) $battle->challenge)
                 : 0;
             DB::table('wdb_ai_battles')->where('id', $battle->id)->update(['points' => $earned]);
             $points += $earned;
             if ($battle->won) {
-                $won[$battle->wdb_chart_id] = true;
+                $won[$battle->board_id] = true;
             }
         }
     }

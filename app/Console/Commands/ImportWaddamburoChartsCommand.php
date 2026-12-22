@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\DB;
  * charts become official and ranked, and every other Nijiiro chart custom and unranked, its plays kept. Repacks ship
  * other games' and fan-made charts, so what they contain proves nothing. A chart Green also ships stays official, but
  * only as Green's unless a dump has it. --unrank-custom then unranks every chart not marked stock, admin-ranked ones
- * too (their scores stay, out of the standings), after a confirmation that --force skips. A line's legacy_sha256 names
+ * too but not the community repository's (their scores stay, out of the standings), after a confirmation that --force skips. A line's legacy_sha256 names
  * the chart older clients played in its place (a 譜面分岐 chart read as its normal route): that chart is marked legacy
  * and unranked, its plays kept apart. --prune-stock says the files list every arcade chart (the client exports the
  * charts the game plays: a song several releases have is the newest one's, Green's): Stock links to charts they don't
@@ -134,7 +134,7 @@ class ImportWaddamburoChartsCommand extends Command
         }
         $unranked = 0;
         if ($this->option('unrank-custom')) {
-            $custom = fn () => WdbChart::query()->where('is_stock', false)->whereNotNull('ranked_at');
+            $custom = fn () => WdbChart::query()->where('is_stock', false)->whereNull('community_slot_id')->whereNotNull('ranked_at');
             $count = $custom()->count();
             if ($count > 0 && ($this->option('force') || $this->confirm(
                 "Unrank {$count} ranked charts that are not official, including any an admin ranked by hand?"))) {

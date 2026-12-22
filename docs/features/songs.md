@@ -166,6 +166,28 @@ Future support for custom songs will follow the same import pattern:
 - Runs `php artisan app:import-songs {custom-version}`
 - Custom songs can link to existing tracks via matching `music_id` or manual title matching
 
+## Community charts (Waddamburo)
+
+`app:sync-community` (daily, 16:00 UTC) follows a git repository of TJA charts of the official songs
+(`WADDAMBURO_COMMUNITY_REPOSITORY`; without it nothing runs), without its audio. `WaddamburoCommunity` reads each commit's files with the game's own reader (the scorer binary's `--read-tja`) and ranks
+them. The clone and its copy of the taiko-song-database live in `storage/app/community`.
+
+- A community song (`wdb_community_songs`) is a file; each of its difficulties is a slot (`wdb_community_slots`). Every version of the
+  chart (`wdb_charts.community_slot_id`) shares the slot's board, so an edit or a rename never splits scores. Scores made on
+  other notes than today's are tagged "Older chart". A removed file keeps its board.
+- Songs are filed under the game's by title and note counts, or by note counts alone when all of at least four
+  difficulties agree; the others have a page of their own. Admin › Community songs lists the unlinked ones and those whose
+  counts differ, and links by hand. Admin › Waddamburo charts retires a broken old version.
+- A version whose note count is none of the game's for that difficulty (imported charts, the song database, the dan
+  courses) is left out: deleted, or a custom chart again when it has plays. The slot goes back to its newest right
+  version. When a song has several files, each one's chart of today stays: they are the charts of different game
+  generations. Refused files are read again daily, in case the game's count or the link was wrong. Songs with no known
+  count keep every version.
+- A song counts once per difficulty in the total score: the better of its community and official boards.
+- A dan course accepts a community chart that has the note count the course asks for.
+- The first run reads the whole history, so players' old copies count too (about 10 minutes). A run that would remove more than 5% of the songs
+  stops and notifies the admins; `--force` applies it.
+
 ## Admin UI
 
 The admin panel at `/admin/songs` displays the full song catalog with:

@@ -38,6 +38,7 @@
     import adminWaddamburoCharts from '@/routes/admin/waddamburo-charts';
     import adminWaddamburoCabinets from '@/routes/admin/waddamburo-cabinets';
     import adminWaddamburoDan from '@/routes/admin/waddamburo-dan';
+    import adminWaddamburoCommunity from '@/routes/admin/waddamburo-community';
     import adminWaddamburoNotices from '@/routes/admin/waddamburo-notices';
     import moderation from '@/routes/mod';
     import moderationReports from '@/routes/mod/reports';
@@ -56,9 +57,21 @@
 
     const isAdmin = $derived(page.props.auth.user.role === 'admin');
     const moderationNavItems: NavItem[] = [
-        { title: 'Moderation', href: moderation.index(taikoParam), icon: Gavel },
-        { title: 'Reports', href: moderationReports.index(taikoParam), icon: Flag },
-        { title: 'Upload warnings', href: moderationUploadWarnings.index(taikoParam), icon: TriangleAlert },
+        {
+            title: 'Moderation',
+            href: moderation.index(taikoParam),
+            icon: Gavel,
+        },
+        {
+            title: 'Reports',
+            href: moderationReports.index(taikoParam),
+            icon: Flag,
+        },
+        {
+            title: 'Upload warnings',
+            href: moderationUploadWarnings.index(taikoParam),
+            icon: TriangleAlert,
+        },
     ];
 
     const adminNavItems: NavItem[] = [
@@ -91,6 +104,11 @@
             icon: BookOpen,
         },
         {
+            title: 'Community songs',
+            href: adminWaddamburoCommunity.index(taikoParam),
+            icon: Disc,
+        },
+        {
             title: 'Dan Dojo',
             href: adminDanDojo.index(taikoParam),
             icon: BookOpen,
@@ -104,9 +122,7 @@
         ...moderationNavItems,
     ];
     // Moderators reach the moderation pages only.
-    const mainNavItems = $derived(
-        isAdmin ? adminNavItems : moderationNavItems,
-    );
+    const mainNavItems = $derived(isAdmin ? adminNavItems : moderationNavItems);
 
     const footerNavItems: NavItem[] = [
         {

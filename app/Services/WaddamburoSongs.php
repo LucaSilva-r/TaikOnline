@@ -28,7 +28,8 @@ class WaddamburoSongs
 
     /**
      * Links charts to their songs, creating or refreshing the songs. Each link: wdb_chart_id, source,
-     * song_key (null = by title), title, subtitle, title_en, subtitle_en, osu_beatmapset_id. Display
+     * song_key (null = by title), title, subtitle, title_en, subtitle_en, osu_beatmapset_id, and family when it is not its
+     * source's (a community chart of a Namco song). Display
      * metadata a link brings replaces the song's; what it lacks is kept (stock subtitles come from a
      * user-provided table, so one upload may have them and the next not).
      *
@@ -43,7 +44,7 @@ class WaddamburoSongs
         foreach ($links as $link) {
             $source = self::text($link['source'] ?? null) ?? '';
             [$source, $release, $wiiKey] = self::wii($source, self::text($link['song_key'] ?? null));
-            $family = self::family($source);
+            $family = $link['family'] ?? self::family($source);
             // Stock writes Latin titles in full-width letters, Nijiiro in plain ones: one title for both.
             $plain = fn (?string $text): ?string => $family === 'Namco' && $text !== null ? self::halfWidth($text) : $text;
             $title = $plain(self::text($link['title'] ?? null));
@@ -59,9 +60,9 @@ class WaddamburoSongs
                 'title_en' => self::text($link['title_en'] ?? null), 'subtitle_en' => self::text($link['subtitle_en'] ?? null),
                 'osu_beatmapset_id' => ($link['osu_beatmapset_id'] ?? null) ?: null,
             ];
-            // Postgres refuses an upsert touching the same row twice: merge links to one song first (a Wii link only
-            // fills what a stronger one left empty).
-            $weak = $release !== '';
+            // Postgres refuses an upsert touching the same row twice: merge links to one song first (a Wii link
+            // or a community one fills what a stronger one left empty).
+            $weak = $release !== '' || ($source === 'Community' && $family === 'Namco');
             $songs[$id] = match (true) {
                 ! isset($songs[$id]) => $new,
                 $weak && isset($strong[$id]) => array_merge($new, array_filter($songs[$id], fn ($value) => $value !== null)),

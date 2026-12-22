@@ -38,7 +38,7 @@ class WaddamburoPlayController extends Controller
         $chart = $play->chart;
         $user = $play->player?->user;
         $shinuchi = ((int) $play->options & WdbPlay::SHINUCHI) !== 0;
-        $visibleBests = fn (QueryBuilder $query) => $query->where('wdb_plays.wdb_chart_id', $chart->id);
+        $visibleBests = fn (QueryBuilder $query) => $query->whereIn('wdb_plays.wdb_chart_id', $chart->boardIds());
 
         $battle = $play->mode === 'ai_battle' ? DB::table('wdb_ai_battles')->where('id', $play->id)->first() : null;
         $verified = $battle?->verified_at !== null;
@@ -93,7 +93,7 @@ class WaddamburoPlayController extends Controller
                 'ranked' => $chart->ranked_at !== null,
                 'external_url' => $chart->osuUrl(),
             ],
-            'otherPlays' => WdbPlay::query()->where('baid', $play->baid)->where('wdb_chart_id', $chart->id)
+            'otherPlays' => WdbPlay::query()->where('baid', $play->baid)->whereIn('wdb_chart_id', $chart->boardIds())
                 ->whereKeyNot($play->id)->when(! $isStaff, fn ($query) => $query->visibleTo($viewerBaid))
                 ->orderByDesc('score')->limit(10)->get()
                 ->map(fn (WdbPlay $other): array => [

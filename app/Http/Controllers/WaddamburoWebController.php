@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\SanctionType;
 use App\Models\Player;
 use App\Models\PlayerRankSnapshot;
 use App\Models\PlayerVersionStats;
 use App\Models\Sanction;
 use App\Models\User;
 use App\Models\WdbChart;
+use App\Models\WdbCommunitySlot;
 use App\Models\WdbDanCourse;
 use App\Models\WdbDanPlay;
 use App\Models\WdbPlay;
@@ -23,6 +25,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -38,14 +41,14 @@ use Inertia\Response;
 class WaddamburoWebController extends Controller
 {
     /** Chart sources as the pages show them (see shownSource) => label. */
-    private const SOURCES = ['Stock' => 'Stock', 'Nijiiro' => 'Nijiiro', 'Wii' => 'Wii', 'WiiU' => 'Wii U', 'OsuLazer' => 'osu!lazer', 'Custom' => 'Custom'];
+    private const SOURCES = ['Stock' => 'Stock', 'Nijiiro' => 'Nijiiro', 'Wii' => 'Wii', 'WiiU' => 'Wii U', 'Community' => 'Community', 'OsuLazer' => 'osu!lazer', 'Custom' => 'Custom'];
 
     /** The Wii and Wii U releases (a chart link's release, see WaddamburoSongs::wii) => name. */
     private const RELEASES = ['wii1' => 'Wii (2008)', 'wii2' => 'Wii 2', 'wii3' => 'Wii 3', 'wii4' => 'Wii Ketteiban',
         'wii5' => 'Wii Chou Goukaban', 'wiiu' => 'Wii U', 'wiiu2' => 'Wii U Tokumori', 'wiiu3' => 'Wii U Atsumete'];
 
     /** shownSource() in SQL, over a wdb_chart_song link joined to its chart. */
-    private const SHOWN_SOURCE_SQL = "CASE WHEN wdb_chart_song.source = 'OsuLazer' THEN 'OsuLazer' "
+    private const SHOWN_SOURCE_SQL = "CASE WHEN wdb_chart_song.source IN ('OsuLazer', 'Community') THEN wdb_chart_song.source "
         ."WHEN wdb_chart_song.source IN ('Stock', 'Nijiiro', 'Wii', 'WiiU') AND wdb_charts.is_stock THEN wdb_chart_song.source ELSE 'Custom' END";
 
     public function __construct(private readonly WaddamburoAiBattles $battles) {}
@@ -81,6 +84,52 @@ class WaddamburoWebController extends Controller
         $search = trim((string) $request->query('q', ''));
         $source = $request->query('source');
         $source = is_string($source) && array_key_exists($source, self::SOURCES) ? $source : null;
+        $page = max(1, (int) $request->query('page', '1'));
+        $list = fn (): array => $this->songList($request, $search, $source);
+
+        return Inertia::render('Songs', [
+            'gameVersion' => $this->scope(),
+            // Searches are as many as people type: only browsing is kept.
+            'songs' => $search !== '' || $page > 200 ? $list()
+                : $this->kept("songs:{$source}:{$page}", $list),
+            'filters' => ['q' => $search, 'source' => $source],
+            'sources' => collect(self::SOURCES)->map(fn (string $label, string $value): array => ['value' => $value, 'label' => $label])->values()->all(),
+            'favoritesSupported' => false,
+            'canFavorite' => false,
+            'favoriteLimit' => 0,
+            'favoriteCount' => 0,
+        ]);
+    }
+
+    /**
+     * What a page shows, kept for everyone who sees the same (see viewerKey): built once a minute at most, and one viewer
+     * at a time, the others being given the last one meanwhile.
+     *
+     * @param  \Closure(): array<string, mixed>  $build
+     * @return array<string, mixed>
+     */
+    private function kept(string $key, \Closure $build): array
+    {
+        return (array) json_decode(Cache::flexible("wdb-page:{$key}:{$this->viewerKey()}", [60, 300],
+            fn (): string => json_encode($build(), JSON_THROW_ON_ERROR)), flags: JSON_THROW_ON_ERROR);
+    }
+
+    /** "public", or the viewer's own when they see more than others: admins, players with unranked charts or hidden plays. */
+    private function viewerKey(): string
+    {
+        $user = request()->user();
+        $baid = $this->viewerBaid();
+        $own = $user !== null && ($user->isAdmin() || ($baid !== null && (
+            Sanction::query()->active()->where('baid', $baid)->whereIn('type', SanctionType::hidingPlays())->exists()
+            || DB::table('wdb_plays')->join('wdb_charts', 'wdb_charts.id', '=', 'wdb_plays.wdb_chart_id')->where('wdb_plays.baid', $baid)
+                ->whereNull('wdb_charts.ranked_at')->whereNull('wdb_charts.legacy_at')->exists())));
+
+        return $own ? "user-{$user->id}" : 'public';
+    }
+
+    /** @return array<string, mixed> a page of the song list */
+    private function songList(Request $request, string $search, ?string $source): array
+    {
         $visible = WdbChart::visibleTo($request->user());
         $plays = $this->songPlays($visible);
         $songs = WdbSong::query()
@@ -97,20 +146,11 @@ class WaddamburoWebController extends Controller
             ->selectSub($plays('COUNT(DISTINCT wdb_plays.baid)'), 'player_count')
             ->orderByDesc('created_at')->orderBy('id')
             ->paginate(40)
-            ->withQueryString();
+            ->appends(array_filter(['q' => $search, 'source' => $source]));
         $card = $this->songCard($songs->pluck('id')->all(), $visible);
         $songs->through($card);
 
-        return Inertia::render('Songs', [
-            'gameVersion' => $this->scope(),
-            'songs' => $songs,
-            'filters' => ['q' => $search, 'source' => $source],
-            'sources' => collect(self::SOURCES)->map(fn (string $label, string $value): array => ['value' => $value, 'label' => $label])->values()->all(),
-            'favoritesSupported' => false,
-            'canFavorite' => false,
-            'favoriteLimit' => 0,
-            'favoriteCount' => 0,
-        ]);
+        return $songs->toArray();
     }
 
     /**
@@ -174,6 +214,17 @@ class WaddamburoWebController extends Controller
     public function song(Request $request, string $id): Response
     {
         $song = WdbSong::query()->findOrFail($id);
+        // A new play shows at once, and a hidden one goes.
+        $plays = DB::table('wdb_plays')->whereIn('wdb_chart_id', DB::table('wdb_chart_song')->select('wdb_chart_id')->where('wdb_song_id', $song->id))
+            ->selectRaw('COUNT(*) AS count, COUNT(hidden_at) AS hidden, MAX(rescored_at) AS latest')->first();
+
+        return Inertia::render('SongDetail', $this->kept("song:{$song->id}:{$plays->count}:{$plays->hidden}:{$plays->latest}",
+            fn (): array => $this->songDetail($request, $song)));
+    }
+
+    /** @return array<string, mixed> */
+    private function songDetail(Request $request, WdbSong $song): array
+    {
         $visible = $song->charts()->whereIn('wdb_charts.id', WdbChart::visibleTo($request->user()))->get();
         abort_if($visible->isEmpty(), 404);
         // One entry per chart, with every source that ships it in this song.
@@ -186,6 +237,10 @@ class WaddamburoWebController extends Controller
             return $chart;
         })->values();
         $chartIds = $charts->pluck('id');
+        // A community slot's earlier charts are on its current one's board: one card, not one each.
+        $current = WdbCommunitySlot::query()->whereIn('id', $charts->pluck('community_slot_id')->filter())->pluck('wdb_chart_id', 'id');
+        $charts = $charts->reject(fn (WdbChart $chart): bool => $chart->community_slot_id !== null && $chart->legacy_at === null
+            && (int) $current[$chart->community_slot_id] !== (int) $chart->id)->values();
         $songSources = self::ordered($charts->pluck('sources')->flatten()->all());
         $plays = WdbPlay::query()->whereIn('wdb_chart_id', $chartIds)->visibleTo($this->viewerBaid());
 
@@ -196,7 +251,7 @@ class WaddamburoWebController extends Controller
             ...collect($board['legacy'] ?? [])->flatMap(fn (array $legacy): array => [...$legacy['entries'], ...$legacy['shinuchi_entries']])->all(),
         ])->merge($recentPlays)->pluck('user_id');
 
-        return Inertia::render('SongDetail', [
+        return [
             'danRanks' => app(WaddamburoDanRank::class)->forUsers($userIds),
             'gameVersion' => $this->scope(),
             'song' => [
@@ -226,7 +281,7 @@ class WaddamburoWebController extends Controller
             'canFavorite' => false,
             'favoriteLimit' => 0,
             'favoriteCount' => 0,
-        ]);
+        ];
     }
 
     public function board(Request $request, User $user, WaddamburoRankAggregateService $aggregates): Response
@@ -385,21 +440,24 @@ class WaddamburoWebController extends Controller
     private function difficultyBoard(WdbChart $chart): array
     {
         $viewerBaid = $this->viewerBaid();
-        $rows = WaddamburoRankAggregateService::bests(fn (QueryBuilder $query) => $query->where('wdb_plays.wdb_chart_id', $chart->id), viewerBaid: $viewerBaid)
+        $boardIds = $chart->boardIds();
+        // The board's charts whose notes are not today's (timing or scroll edits are not worth a mark).
+        $older = count($boardIds) === 1 ? [] : WdbChart::query()->whereIn('id', $boardIds)->where('note_pattern', '<>', $chart->note_pattern)->pluck('id')->all();
+        $rows = WaddamburoRankAggregateService::bests(fn (QueryBuilder $query) => $query->whereIn('wdb_plays.wdb_chart_id', $boardIds), viewerBaid: $viewerBaid)
             ->orderByDesc('best_score')
             ->get();
-        $shinuchi = WaddamburoRankAggregateService::bests(fn (QueryBuilder $query) => $query->where('wdb_plays.wdb_chart_id', $chart->id), shinuchi: true, viewerBaid: $viewerBaid)
+        $shinuchi = WaddamburoRankAggregateService::bests(fn (QueryBuilder $query) => $query->whereIn('wdb_plays.wdb_chart_id', $boardIds), shinuchi: true, viewerBaid: $viewerBaid)
             ->orderByDesc('best_score')
             ->get();
         $players = Player::query()->whereIn('baid', $rows->pluck('baid')->merge($shinuchi->pluck('baid')))->with('user')->get()->keyBy('baid');
         // Each player's best play itself (the earlier one on a tie, as the game's leaderboard), for its counts.
         $bestPlays = fn (bool $shinuchi): Collection => WdbPlay::query()
-            ->fromSub(WdbPlay::query()->select(['id', 'baid', 'mode', 'great', 'good', 'miss', 'max_combo', 'rolls'])
+            ->fromSub(WdbPlay::query()->select(['id', 'baid', 'wdb_chart_id', 'mode', 'great', 'good', 'miss', 'max_combo', 'rolls'])
                 ->selectRaw('ROW_NUMBER() OVER (PARTITION BY baid ORDER BY score DESC, played_at ASC) AS player_best')
-                ->where('wdb_chart_id', $chart->id)->whereNotNull('rescored_at')->visibleTo($viewerBaid)
+                ->whereIn('wdb_chart_id', $boardIds)->whereNotNull('rescored_at')->visibleTo($viewerBaid)
                 ->whereRaw('(options & ?) '.($shinuchi ? '<>' : '=').' 0', [WdbPlay::SHINUCHI]), 'wdb_plays')
             ->where('player_best', 1)->get()->keyBy('baid');
-        $entries = fn (Collection $rows, Collection $plays): array => $rows->filter(fn ($row) => $players->get($row->baid)?->user !== null)->take(20)->values()->map(function ($row, int $index) use ($players, $plays, $chart): array {
+        $entries = fn (Collection $rows, Collection $plays): array => $rows->filter(fn ($row) => $players->get($row->baid)?->user !== null)->take(20)->values()->map(function ($row, int $index) use ($players, $plays, $chart, $older): array {
             $user = $players->get($row->baid)->user;
             $play = $plays->get($row->baid);
 
@@ -408,6 +466,7 @@ class WaddamburoWebController extends Controller
                 'player_name' => $user->name, 'avatar' => $user->avatar,
                 'score' => (int) $row->best_score, 'score_rank' => 0,
                 'crown' => (int) $row->best_crown,
+                'older_chart' => $play !== null && in_array((int) $play->wdb_chart_id, $older, true),
                 'precision' => $play === null ? null : PlayerRankAggregateService::precision((int) $play->great, (int) $play->good, (int) $play->miss),
                 'counts' => $play === null ? null : [
                     'good' => (int) $play->great, 'ok' => (int) $play->good, 'miss' => (int) $play->miss,
@@ -418,11 +477,13 @@ class WaddamburoWebController extends Controller
 
         return [
             'id' => (int) $chart->id,
+            // A retired version of a community chart, rather than one the game used to read wrong.
+            'is_retired' => $chart->legacy_at !== null && $chart->community_slot_id !== null,
             'level' => (int) $chart->course + 1,
             'name' => $chart->difficulty,
             'sources' => array_map(fn (string $source): string => self::SOURCES[$source] ?? $source, $chart->sources ?? []),
             'external_url' => $chart->osuUrl(),
-            'play_count' => WdbPlay::query()->where('wdb_chart_id', $chart->id)->visibleTo($viewerBaid)->count(),
+            'play_count' => WdbPlay::query()->whereIn('wdb_chart_id', $boardIds)->visibleTo($viewerBaid)->count(),
             'player_count' => $rows->count(),
             'crown_counts' => ['clear' => $rows->where('best_crown', 1)->count(), 'gold' => $rows->where('best_crown', 2)->count(), 'dondaful' => $rows->where('best_crown', 3)->count()],
             'entries' => $entries($rows, $bestPlays(false)),
@@ -580,7 +641,7 @@ class WaddamburoWebController extends Controller
                 'score_rank' => 0, 'crown' => (int) $row->best_crown,
                 'counts_for_leaderboard' => $chart?->ranked_at !== null,
                 'placement' => DB::query()->fromSub(WaddamburoRankAggregateService::bests(fn (QueryBuilder $query) => $query
-                    ->where('wdb_plays.wdb_chart_id', $row->wdb_chart_id), viewerBaid: $this->viewerBaid()), 'bests')
+                    ->whereIn('wdb_plays.wdb_chart_id', $chart?->boardIds() ?? []), viewerBaid: $this->viewerBaid()), 'bests')
                     ->where('best_score', '>', $row->best_score)->count() + 1,
             ];
         })->all();
@@ -613,12 +674,12 @@ class WaddamburoWebController extends Controller
 
     /**
      * A chart link's source as the pages show it: Stock, Nijiiro, Wii and WiiU for official charts only, osu! for
-     * osu! beatmaps (their own ranked maps), and Custom for the rest (TJA, charts added to a game install).
+     * osu! beatmaps (their own ranked maps), Community for the community repository's, and Custom for the rest (TJA, charts added to a game install).
      */
     private static function shownSource(string $source, bool $isStock): string
     {
         return match (true) {
-            $source === 'OsuLazer' => 'OsuLazer',
+            $source === 'OsuLazer', $source === 'Community' => $source,
             in_array($source, ['Stock', 'Nijiiro', 'Wii', 'WiiU'], true) && $isStock => $source,
             default => 'Custom',
         };
