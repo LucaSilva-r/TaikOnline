@@ -488,6 +488,7 @@ class WaddamburoController extends Controller
             'plays.*.ai_base_sha256' => ['nullable', 'string', 'regex:/\A[0-9a-f]{64}\z/'],
             'plays.*.ai_prior_median_ms' => ['nullable', 'numeric', 'between:-1000,1000'],
             'plays.*.ai_prior_variance' => ['nullable', 'numeric', 'between:0,1000000'],
+            'plays.*.ai_version' => ['nullable', 'integer', 'between:1,'.WaddamburoAiBattles::VERSION],
             'plays.*.ai_challenge' => ['nullable', 'boolean'],
             'plays.*.ai_won' => ['required_if:plays.*.mode,ai_battle', 'nullable', 'boolean'],
             'plays.*.ai_sections' => ['required_if:plays.*.mode,ai_battle', 'nullable', 'string', 'regex:/\A[WL]{1,8}\z/'],

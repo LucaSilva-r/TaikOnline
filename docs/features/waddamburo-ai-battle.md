@@ -9,7 +9,7 @@ another BAID; cabinet tokens use their existing player-upload permissions.
 A signed-in player without a connection still plays ranked: the client picks the
 seed, plays the frozen online tuning and uploads the play later with its seed,
 base chart hash (`ai_base_sha256`) and AI-don's starting timing
-(`ai_prior_median_ms`, `ai_prior_variance`). The server creates the setup from
+(`ai_prior_median_ms`, `ai_prior_variance`), and the rules it was played with (`ai_version`). The server creates the setup from
 those on upload and verifies it like any other. The starting timing is trusted
 (range-checked): AI-don plays perfectly until the player's first 可 or 不可 and
 learns from the play's own hits, so it rarely matters.
@@ -41,9 +41,11 @@ API code. Deploy the matching game scorer and client together. Run the existing
 `php artisan app:rescore-waddamburo-plays --all` when updating scoring rules.
 Old AI plays have no trusted setup and cannot retroactively earn online awards.
 An older scorer can still rescore ordinary scores, but cannot verify AI battles.
-The model is version 1 (AI-don plays every note a 良 until the player's first 可 or 不可).
-It is unreleased and changes freely; after release, model changes must add a version and
-retain older ones so stored sessions remain reproducible.
+The model is version 2 (AI-don plays every note a 良 until the player's first 可 or 不可;
+songs whose last note comes before 100 s have 3 sections, 60 s in version 1). Model changes
+must add a version and retain older ones so stored sessions remain reproducible. A setup
+keeps its version; an offline battle names its own (`ai_version`, missing: 1). Raise
+`WaddamburoAiBattles::VERSION` only together with a scorer that knows that version.
 
 Apply the additive schema migration with the normal deployment migration step
 (`php artisan migrate --force`).
