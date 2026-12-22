@@ -72,6 +72,24 @@ it('shows Waddamburo songs, leaderboards and boards, counting only ranked charts
         ->where('entries.0.crown_counts.dondaful', 1));
 });
 
+it('pages the rankings by 100 and always shows the viewer their own row', function (): void {
+    $chart = wdb_web_chart(['sha256' => str_repeat('a', 64), 'title' => 'Song', 'course' => 3, 'ranked_at' => now()]);
+    $last = null;
+    foreach (range(1, 101) as $place) {
+        $last = wdb_web_player();
+        wdb_web_play($last, $chart, 1000000 - $place * 10);
+    }
+    app(WaddamburoRankAggregateService::class)->recomputeChart($chart->id);
+
+    $this->get('/waddamburo/rankings')->assertInertia(fn (Assert $page) => $page->has('entries', 100)->where('own', null)
+        ->where('pages', ['current' => 1, 'last' => 2, 'total' => 101]));
+    $this->actingAs($last->user)->get('/waddamburo/rankings')->assertInertia(fn (Assert $page) => $page->has('entries', 100)
+        ->where('own.rank', 101)->where('own.user_id', $last->user_id));
+    // Past the end is the last page.
+    $this->get('/waddamburo/rankings?page=9')->assertInertia(fn (Assert $page) => $page->has('entries', 1)
+        ->where('entries.0.rank', 101)->where('pages.current', 2));
+});
+
 it('no longer serves the retired Extra pages', function (): void {
     $this->get('/extra/rankings')->assertNotFound();
 });

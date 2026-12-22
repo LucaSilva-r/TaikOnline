@@ -10,7 +10,7 @@
     import { taikoRouteParam } from '@/lib/taiko-version';
     import { toUrl } from '@/lib/utils';
     import { show as boardShow } from '@/routes/board';
-    import { Link } from '@inertiajs/svelte';
+    import { Link, page as inertiaPage } from '@inertiajs/svelte';
     import ChevronUp from 'lucide-svelte/icons/chevron-up';
     import ChevronDown from 'lucide-svelte/icons/chevron-down';
     import Crown from 'lucide-svelte/icons/crown';
@@ -39,9 +39,13 @@
     let {
         gameVersion,
         entries,
+        own = null,
+        pages,
     }: {
         gameVersion: { value: string; label: string };
         entries: RankingEntry[];
+        own?: RankingEntry | null;
+        pages: { current: number; last: number; total: number };
     } = $props();
 
     const taikoParam = taikoRouteParam();
@@ -71,6 +75,131 @@
 </script>
 
 <AppHead title="Rankings" />
+
+{#snippet row(entry: RankingEntry)}
+    <div
+        class="grid grid-cols-[3rem_1fr] items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 sm:grid-cols-[3.5rem_1fr_5.5rem_6rem_8rem_repeat(3,4rem)] {entry.rank <=
+        3
+            ? 'bg-[var(--taiko-accent-soft)]'
+            : ''}"
+    >
+        <!-- Rank + movement -->
+        <div class="flex items-center gap-1.5">
+            <span
+                class="flex size-7 items-center justify-center rounded-md text-xs font-bold tabular-nums {rankBadgeClass(
+                    entry.rank,
+                )}"
+            >
+                {entry.rank}
+            </span>
+            {#if entry.rank_change !== null && entry.rank_change > 0}
+                <span
+                    class="flex items-center text-xs font-medium text-emerald-500"
+                >
+                    <ChevronUp class="size-3.5" />
+                    {entry.rank_change}
+                </span>
+            {:else if entry.rank_change !== null && entry.rank_change < 0}
+                <span
+                    class="flex items-center text-xs font-medium text-red-500"
+                >
+                    <ChevronDown class="size-3.5" />
+                    {Math.abs(entry.rank_change)}
+                </span>
+            {:else}
+                <span class="text-muted-foreground/40">
+                    <Minus class="size-3" />
+                </span>
+            {/if}
+        </div>
+
+        <!-- Player -->
+        <Link
+            href={boardUrl(entry.user_id)}
+            class="flex min-w-0 items-center gap-3"
+        >
+            <Avatar
+                class="size-9 border-2 {entry.rank === 1
+                    ? 'border-amber-400'
+                    : entry.rank === 2
+                      ? 'border-slate-300'
+                      : entry.rank === 3
+                        ? 'border-orange-400'
+                        : 'border-transparent'} bg-muted"
+            >
+                {#if entry.avatar}
+                    <AvatarImage
+                        src={entry.avatar}
+                        alt={entry.player_name}
+                        class="object-cover"
+                    />
+                {:else}
+                    <AvatarFallback class="text-xs font-semibold">
+                        {getInitials(entry.player_name)}
+                    </AvatarFallback>
+                {/if}
+            </Avatar>
+            <DanRankTag userId={entry.user_id} size="compact" />
+            <span class="truncate font-medium hover:underline">
+                {entry.player_name}
+            </span>
+        </Link>
+
+        <!-- Precision -->
+        <span
+            class="hidden text-right font-medium tabular-nums text-[var(--taiko-accent-label)] sm:block"
+        >
+            {formatPrecision(entry.precision)}
+        </span>
+
+        <!-- Charts -->
+        <span
+            class="hidden text-right tabular-nums text-muted-foreground sm:block"
+        >
+            {numberFormatter.format(entry.ranked_song_count)}
+        </span>
+
+        <!-- Total score -->
+        <span class="hidden text-right font-semibold tabular-nums sm:block">
+            {numberFormatter.format(entry.total_score)}
+        </span>
+
+        <!-- Crowns -->
+        <span
+            class="hidden text-right tabular-nums sm:block {entry.crown_counts
+                .dondaful > 0
+                ? 'font-medium text-fuchsia-500'
+                : 'text-muted-foreground/40'}"
+        >
+            {numberFormatter.format(entry.crown_counts.dondaful)}
+        </span>
+        <span
+            class="hidden text-right tabular-nums sm:block {entry.crown_counts
+                .gold > 0
+                ? 'font-medium text-amber-500'
+                : 'text-muted-foreground/40'}"
+        >
+            {numberFormatter.format(entry.crown_counts.gold)}
+        </span>
+        <span
+            class="hidden text-right tabular-nums sm:block {entry.crown_counts
+                .clear > 0
+                ? 'font-medium text-sky-500'
+                : 'text-muted-foreground/40'}"
+        >
+            {numberFormatter.format(entry.crown_counts.clear)}
+        </span>
+    </div>
+{/snippet}
+
+{#snippet pageLink(page: number, label: string)}
+    <Link
+        href={`${inertiaPage.url.split('?')[0]}?page=${page}`}
+        class="inline-flex h-8 items-center justify-center rounded-md border bg-background px-3 text-sm font-medium hover:bg-accent hover:text-accent-foreground"
+    >
+        {label}
+    </Link>
+{/snippet}
 
 <section class="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8">
     <div
@@ -102,6 +231,17 @@
             No ranked players yet.
         </div>
     {:else}
+        {#if own}
+            <div class="flex flex-col gap-2">
+                <h2 class="text-sm font-medium text-muted-foreground">
+                    Your rank
+                </h2>
+                <div class="overflow-hidden rounded-xl border bg-card">
+                    {@render row(own)}
+                </div>
+            </div>
+        {/if}
+
         <div class="overflow-hidden rounded-xl border bg-card">
             <!-- Header row (hidden on mobile) -->
             <div
@@ -112,10 +252,16 @@
                 <span class="text-right">Precision</span>
                 <span class="text-right">Charts</span>
                 <span class="text-right">Total Score</span>
-                <span class="flex items-center justify-end gap-1" title="Dondaful">
+                <span
+                    class="flex items-center justify-end gap-1"
+                    title="Dondaful"
+                >
                     <Crown class="size-3.5 text-fuchsia-500" />
                 </span>
-                <span class="flex items-center justify-end gap-1" title="Full Combo">
+                <span
+                    class="flex items-center justify-end gap-1"
+                    title="Full Combo"
+                >
                     <Crown class="size-3.5 text-amber-500" />
                 </span>
                 <span class="flex items-center justify-end gap-1" title="Clear">
@@ -125,123 +271,28 @@
 
             <div class="divide-y">
                 {#each entries as entry (entry.user_id)}
-                    <div
-                        class="grid grid-cols-[3rem_1fr] items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 sm:grid-cols-[3.5rem_1fr_5.5rem_6rem_8rem_repeat(3,4rem)] {entry.rank <=
-                        3
-                            ? 'bg-[var(--taiko-accent-soft)]'
-                            : ''}"
-                    >
-                        <!-- Rank + movement -->
-                        <div class="flex items-center gap-1.5">
-                            <span
-                                class="flex size-7 items-center justify-center rounded-md text-xs font-bold tabular-nums {rankBadgeClass(
-                                    entry.rank,
-                                )}"
-                            >
-                                {entry.rank}
-                            </span>
-                            {#if entry.rank_change !== null && entry.rank_change > 0}
-                                <span
-                                    class="flex items-center text-xs font-medium text-emerald-500"
-                                >
-                                    <ChevronUp class="size-3.5" />
-                                    {entry.rank_change}
-                                </span>
-                            {:else if entry.rank_change !== null && entry.rank_change < 0}
-                                <span
-                                    class="flex items-center text-xs font-medium text-red-500"
-                                >
-                                    <ChevronDown class="size-3.5" />
-                                    {Math.abs(entry.rank_change)}
-                                </span>
-                            {:else}
-                                <span class="text-muted-foreground/40">
-                                    <Minus class="size-3" />
-                                </span>
-                            {/if}
-                        </div>
-
-                        <!-- Player -->
-                        <Link
-                            href={boardUrl(entry.user_id)}
-                            class="flex min-w-0 items-center gap-3"
-                        >
-                            <Avatar
-                                class="size-9 border-2 {entry.rank === 1
-                                    ? 'border-amber-400'
-                                    : entry.rank === 2
-                                      ? 'border-slate-300'
-                                      : entry.rank === 3
-                                        ? 'border-orange-400'
-                                        : 'border-transparent'} bg-muted"
-                            >
-                                {#if entry.avatar}
-                                    <AvatarImage
-                                        src={entry.avatar}
-                                        alt={entry.player_name}
-                                        class="object-cover"
-                                    />
-                                {:else}
-                                    <AvatarFallback class="text-xs font-semibold">
-                                        {getInitials(entry.player_name)}
-                                    </AvatarFallback>
-                                {/if}
-                            </Avatar>
-                            <DanRankTag userId={entry.user_id} size="compact" />
-                            <span class="truncate font-medium hover:underline">
-                                {entry.player_name}
-                            </span>
-                        </Link>
-
-                        <!-- Precision -->
-                        <span
-                            class="hidden text-right font-medium tabular-nums text-[var(--taiko-accent-label)] sm:block"
-                        >
-                            {formatPrecision(entry.precision)}
-                        </span>
-
-                        <!-- Charts -->
-                        <span
-                            class="hidden text-right tabular-nums text-muted-foreground sm:block"
-                        >
-                            {numberFormatter.format(entry.ranked_song_count)}
-                        </span>
-
-                        <!-- Total score -->
-                        <span
-                            class="hidden text-right font-semibold tabular-nums sm:block"
-                        >
-                            {numberFormatter.format(entry.total_score)}
-                        </span>
-
-                        <!-- Crowns -->
-                        <span
-                            class="hidden text-right tabular-nums sm:block {entry
-                                .crown_counts.dondaful > 0
-                                ? 'font-medium text-fuchsia-500'
-                                : 'text-muted-foreground/40'}"
-                        >
-                            {numberFormatter.format(entry.crown_counts.dondaful)}
-                        </span>
-                        <span
-                            class="hidden text-right tabular-nums sm:block {entry
-                                .crown_counts.gold > 0
-                                ? 'font-medium text-amber-500'
-                                : 'text-muted-foreground/40'}"
-                        >
-                            {numberFormatter.format(entry.crown_counts.gold)}
-                        </span>
-                        <span
-                            class="hidden text-right tabular-nums sm:block {entry
-                                .crown_counts.clear > 0
-                                ? 'font-medium text-sky-500'
-                                : 'text-muted-foreground/40'}"
-                        >
-                            {numberFormatter.format(entry.crown_counts.clear)}
-                        </span>
-                    </div>
+                    {@render row(entry)}
                 {/each}
             </div>
         </div>
+
+        {#if pages.last > 1}
+            <div class="flex items-center justify-between">
+                <p class="text-sm text-muted-foreground">
+                    {numberFormatter.format(pages.total)} players
+                </p>
+                <div class="flex items-center gap-2">
+                    {#if pages.current > 1}
+                        {@render pageLink(pages.current - 1, 'Previous')}
+                    {/if}
+                    <span class="px-3 text-sm text-muted-foreground">
+                        {pages.current} / {pages.last}
+                    </span>
+                    {#if pages.current < pages.last}
+                        {@render pageLink(pages.current + 1, 'Next')}
+                    {/if}
+                </div>
+            </div>
+        {/if}
     {/if}
 </section>

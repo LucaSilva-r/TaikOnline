@@ -53,29 +53,34 @@ class WaddamburoWebController extends Controller
 
     public function __construct(private readonly WaddamburoAiBattles $battles) {}
 
-    public function rankings(WaddamburoRankAggregateService $aggregates): Response
+    public function rankings(Request $request, WaddamburoRankAggregateService $aggregates): Response
     {
-        $stats = $aggregates->standings($this->viewerBaid())->take(100)->values();
-        $users = User::query()->whereIn('id', $stats->pluck('user_id'))->get()->keyBy('id');
+        [$shown, $own, $pages] = RankingController::page($aggregates->standings($this->viewerBaid())->toBase(), $request);
+        $userIds = $shown->concat($own)->pluck('user_id')->unique()->values();
+        $users = User::query()->whereIn('id', $userIds)->get()->keyBy('id');
+        // Keyed by their place in the standings.
+        $entry = function (PlayerVersionStats $row, int $index) use ($users): array {
+            $user = $users->get($row->user_id);
+
+            return [
+                'rank' => $index + 1,
+                'rank_change' => null,
+                'user_id' => (int) $row->user_id,
+                'player_name' => $user?->name ?? 'Unknown',
+                'avatar' => $user?->avatar,
+                'total_score' => (int) $row->total_score,
+                'ranked_song_count' => (int) $row->ranked_song_count,
+                'precision' => (float) $row->precision,
+                'crown_counts' => $this->crowns($row),
+            ];
+        };
 
         return Inertia::render('Rankings', [
             'gameVersion' => $this->scope(),
-            'danRanks' => app(WaddamburoDanRank::class)->forUsers($stats->pluck('user_id')),
-            'entries' => $stats->map(function (PlayerVersionStats $row, int $index) use ($users): array {
-                $user = $users->get($row->user_id);
-
-                return [
-                    'rank' => $index + 1,
-                    'rank_change' => null,
-                    'user_id' => (int) $row->user_id,
-                    'player_name' => $user?->name ?? 'Unknown',
-                    'avatar' => $user?->avatar,
-                    'total_score' => (int) $row->total_score,
-                    'ranked_song_count' => (int) $row->ranked_song_count,
-                    'precision' => (float) $row->precision,
-                    'crown_counts' => $this->crowns($row),
-                ];
-            })->all(),
+            'danRanks' => app(WaddamburoDanRank::class)->forUsers($userIds),
+            'entries' => $shown->map($entry)->values()->all(),
+            'own' => $own->map($entry)->first(),
+            'pages' => $pages,
         ]);
     }
 

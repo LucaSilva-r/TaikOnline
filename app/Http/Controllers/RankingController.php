@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\TaikoGameVersion;
 use App\Models\PlayerRankSnapshot;
+use App\Models\PlayerVersionStats;
 use App\Models\User;
 use App\Services\PlayerRankAggregateService;
 use App\Services\WaddamburoDanRank;
@@ -17,14 +18,14 @@ use Inertia\Response;
 class RankingController extends Controller
 {
     /**
-     * Number of players shown on the global leaderboard.
+     * Number of players on a page of the global leaderboard.
      */
-    private const LIMIT = 100;
+    private const PER_PAGE = 100;
 
     public function index(Request $request, PlayerRankAggregateService $rankAggregates, WaddamburoWebController $waddamburo): Response
     {
         if ((bool) $request->attributes->get('taikoVersionIsWaddamburo', false)) {
-            return $waddamburo->rankings(app(WaddamburoRankAggregateService::class));
+            return $waddamburo->rankings($request, app(WaddamburoRankAggregateService::class));
         }
         $version = $request->attributes->get('taikoGameVersion');
         if (! $version instanceof TaikoGameVersion || (bool) $request->attributes->get('taikoVersionIsAll', false)) {
@@ -33,10 +34,10 @@ class RankingController extends Controller
 
         $aggregates = $rankAggregates->forVersion($version)
             ->filter(fn (array $aggregate): bool => $aggregate['ranked_song_count'] > 0)
-            ->take(self::LIMIT)
             ->values();
+        [$shown, $own, $pages] = self::page($aggregates, $request);
 
-        $userIds = $aggregates->pluck('user_id')->all();
+        $userIds = $shown->concat($own)->pluck('user_id')->unique()->values()->all();
 
         $users = User::query()
             ->whereIn('id', $userIds)
@@ -45,7 +46,7 @@ class RankingController extends Controller
 
         $previousRanks = $this->previousRanks($version, $userIds);
 
-        $entries = $aggregates->map(function (array $aggregate) use ($users, $previousRanks): array {
+        $entry = function (array $aggregate) use ($users, $previousRanks): array {
             $user = $users->get($aggregate['user_id']);
             $previousRank = $previousRanks->get($aggregate['user_id']);
 
@@ -60,7 +61,7 @@ class RankingController extends Controller
                 'precision' => $aggregate['precision'],
                 'crown_counts' => $aggregate['crown_counts'],
             ];
-        })->all();
+        };
 
         return Inertia::render('Rankings', [
             'danRanks' => app(WaddamburoDanRank::class)->forUsers($userIds),
@@ -68,8 +69,31 @@ class RankingController extends Controller
                 'value' => $version->value,
                 'label' => $version->label(),
             ],
-            'entries' => $entries,
+            'entries' => $shown->map($entry)->values()->all(),
+            'own' => $own->map($entry)->first(),
+            'pages' => $pages,
         ]);
+    }
+
+    /**
+     * The page of the standings asked for (the last one when it is past the end), and the viewer's own row wherever it is.
+     *
+     * @template TRow of array|PlayerVersionStats
+     *
+     * @param  Collection<int, TRow>  $standings
+     * @return array{0: Collection<int, TRow>, 1: Collection<int, TRow>, 2: array{current: int, last: int, total: int}}
+     */
+    public static function page(Collection $standings, Request $request): array
+    {
+        $last = max(1, (int) ceil($standings->count() / self::PER_PAGE));
+        $current = min($last, max(1, $request->integer('page', 1)));
+        $userId = $request->user()?->id;
+
+        return [
+            $standings->slice(($current - 1) * self::PER_PAGE, self::PER_PAGE),
+            $userId === null ? $standings->take(0) : $standings->where('user_id', $userId)->take(1),
+            ['current' => $current, 'last' => $last, 'total' => $standings->count()],
+        ];
     }
 
     /**

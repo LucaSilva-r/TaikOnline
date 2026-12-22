@@ -86,11 +86,12 @@ it('shows the global player leaderboard for the selected version only', function
         'played_at' => now(),
     ]);
 
-    $this->get('/green/rankings')
+    $this->actingAs($greenPlayer->user)->get('/green/rankings')
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->component('Rankings')
             ->where('gameVersion.value', 'green')
+            ->where('own.rank', 1)
             ->has('entries', 1)
             ->where('entries.0.player_name', 'Green Account')
             ->where('entries.0.rank', 1)
