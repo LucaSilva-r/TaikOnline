@@ -37,7 +37,6 @@ class WaddamburoPlayController extends Controller
             ->with(['chart', 'player.user'])->findOrFail($id);
         $chart = $play->chart;
         $user = $play->player?->user;
-        $shinuchi = ((int) $play->options & WdbPlay::SHINUCHI) !== 0;
         $visibleBests = fn (QueryBuilder $query) => $query->whereIn('wdb_plays.wdb_chart_id', $chart->boardIds());
 
         $battle = $play->mode === 'ai_battle' ? DB::table('wdb_ai_battles')->where('id', $play->id)->first() : null;
@@ -59,6 +58,8 @@ class WaddamburoPlayController extends Controller
             'play' => [
                 'id' => $play->id,
                 'score' => (int) $play->score,
+                'pp' => $chart->ranked_at === null ? null : $play->pp,
+                'pp_max' => $chart->pp_max,
                 'great' => (int) $play->great,
                 'good' => (int) $play->good,
                 'miss' => (int) $play->miss,
@@ -77,8 +78,8 @@ class WaddamburoPlayController extends Controller
                 'scored' => $play->rescored_at !== null,
                 // Where this play's score would stand on its chart's board (each player's best).
                 'placement' => $play->rescored_at === null ? null : DB::query()
-                    ->fromSub(WaddamburoRankAggregateService::bests($visibleBests, $shinuchi, $viewerBaid), 'bests')
-                    ->where('best_score', '>', $play->score)->count() + 1,
+                    ->fromSub(WaddamburoRankAggregateService::bests($visibleBests, $viewerBaid), 'bests')
+                    ->where('best_rank', '>', $play->score * 1_000_000 + $play->rolls)->count() + 1,
             ],
             'player' => [
                 'user_id' => $user?->id,
@@ -95,7 +96,7 @@ class WaddamburoPlayController extends Controller
             ],
             'otherPlays' => WdbPlay::query()->where('baid', $play->baid)->whereIn('wdb_chart_id', $chart->boardIds())
                 ->whereKeyNot($play->id)->when(! $isStaff, fn ($query) => $query->visibleTo($viewerBaid))
-                ->orderByDesc('score')->limit(10)->get()
+                ->orderByDesc('score')->orderByDesc('rolls')->limit(10)->get()
                 ->map(fn (WdbPlay $other): array => [
                     'id' => $other->id,
                     'score' => (int) $other->score,

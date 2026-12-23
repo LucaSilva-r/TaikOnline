@@ -184,6 +184,10 @@ them. The clone and its copy of the taiko-song-database live in `storage/app/com
   generations. Refused files are read again daily, in case the game's count or the link was wrong. Songs with no known
   count keep every version.
 - A song counts once per difficulty in the total score: the better of its community and official boards.
+- Pp (`wdb_plays.pp`, from the scorer) ranks players by default: their plays from the best down, each for 95% of the one before. The same
+  notes or a song's same difficulty count once, official versions included. A scorer that gives no pp leaves the total score to rank.
+  Precision is weighted over the same plays. `wdb_charts.pp_max`, what every note Good gives, is filled hourly for newly
+  ranked charts (`app:rate-waddamburo-charts`; `--all` after the scorer's pp rules change).
 - A dan course accepts a community chart that has the note count the course asks for.
 - The first run reads the whole history, so players' old copies count too (about 10 minutes). A run that would remove more than 5% of the songs
   stops and notifies the admins; `--force` applies it.

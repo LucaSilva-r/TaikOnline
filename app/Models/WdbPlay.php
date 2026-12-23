@@ -16,7 +16,7 @@ use Illuminate\Support\Collection;
 
 /** One Waddamburo play; the id is the client's, so re-uploads are idempotent. */
 #[Fillable([
-    'id', 'baid', 'wdb_chart_id', 'mode', 'course', 'score', 'great', 'good', 'miss', 'max_combo',
+    'id', 'baid', 'wdb_chart_id', 'mode', 'course', 'score', 'pp', 'great', 'good', 'miss', 'max_combo',
     'rolls', 'gauge', 'cleared', 'scoring_version', 'engine_version', 'played_at', 'replay', 'audio_offset_ms', 'input_offset_ms',
     'options', 'seed', 'wdb_cabinet_id', 'rescored_at', 'hidden_at', 'hidden_by', 'hidden_reason', 'timeline',
     'roll_hits', 'roll_peak_rate', 'roll_pad_peak_rate', 'roll_steady_rate', 'replay_hash', 'analysis_flag', 'analysis', 'analyzed_at',

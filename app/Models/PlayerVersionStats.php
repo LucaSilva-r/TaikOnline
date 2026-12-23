@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'game_version',
     'user_id',
     'total_score',
+    'pp',
     'ranked_song_count',
     'played_song_count',
     'crown_none',
@@ -29,6 +30,7 @@ class PlayerVersionStats extends Model
         return [
             'game_version' => 'string',
             'precision' => 'float',
+            'pp' => 'float',
         ];
     }
 

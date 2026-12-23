@@ -61,12 +61,12 @@
         /** The sources shipping this chart, when the song has several. */
         sources?: string[];
         external_url?: string | null;
+        /** Waddamburo: the pp every note Good gives; null when not ranked or not rated yet. */
+        pp_max?: number | null;
         play_count: number;
         player_count: number;
         crown_counts: CrownCounts;
         entries: LeaderboardEntry[];
-        /** The 真打 (Shin-uchi) plays' board: their own scale, ranked apart. */
-        shinuchi_entries?: LeaderboardEntry[];
         /** Boards of the legacy charts this one replaced (played before Waddamburo read it right). */
         legacy?: Difficulty[];
         /** A legacy chart that is a retired version of a community chart. */
@@ -145,13 +145,12 @@
 
     const taikoParam = taikoRouteParam();
 
-    // The page's view, kept in its URL (?version=wii1&shinuchi=1) so a link opens on it.
+    // The page's view, kept in its URL (?version=wii1) so a link opens on it.
     const query =
         typeof window === 'undefined'
             ? new URLSearchParams()
             : new URLSearchParams(window.location.search);
     let versionKey = $state(query.get('version') ?? 'standard');
-    let shinuchi = $state(query.get('shinuchi') === '1');
 
     const version = $derived(
         versions.find((candidate) => candidate.key === versionKey) ??
@@ -184,25 +183,14 @@
         }),
     );
 
-    const hasShinuchi = $derived(
-        cards.some(({ board }) => (board.shinuchi_entries?.length ?? 0) > 0),
-    );
-
-    function setView(key: string, withShinuchi: boolean): void {
+    function setView(key: string): void {
         versionKey = key;
-        shinuchi = withShinuchi;
         const url = new URL(window.location.href);
 
         if (key === 'standard') {
             url.searchParams.delete('version');
         } else {
             url.searchParams.set('version', key);
-        }
-
-        if (withShinuchi) {
-            url.searchParams.set('shinuchi', '1');
-        } else {
-            url.searchParams.delete('shinuchi');
         }
 
         window.history.replaceState(window.history.state, '', url);
@@ -542,15 +530,15 @@
     <div class="grid gap-6 lg:grid-cols-[1fr_22rem]">
         <!-- Difficulty leaderboards -->
         <div class="flex min-w-0 flex-col gap-6">
-            {#if versions.length > 1 || hasShinuchi}
-                <!-- The view for every difficulty: which systems' charts, and the normal or Shin-uchi boards. -->
+            {#if versions.length > 1}
+                <!-- The view for every difficulty: which systems' charts. -->
                 <div class="flex flex-wrap items-center gap-3">
                     {#if versions.length > 3}
                         <select
                             class="h-8 rounded-md border bg-card px-2 text-sm"
                             value={version?.key}
                             onchange={(event) =>
-                                setView(event.currentTarget.value, shinuchi)}
+                                setView(event.currentTarget.value)}
                         >
                             {#each versions as candidate (candidate.key)}
                                 <option value={candidate.key}
@@ -572,8 +560,7 @@
                                     title={candidate.key === 'standard'
                                         ? 'The charts these systems share'
                                         : differsLabel(candidate)}
-                                    onclick={() =>
-                                        setView(candidate.key, shinuchi)}
+                                    onclick={() => setView(candidate.key)}
                                 >
                                     {candidate.label}
                                 </button>
@@ -584,27 +571,6 @@
                         <span class="text-xs text-muted-foreground"
                             >{differsLabel(version)}</span
                         >
-                    {/if}
-                    {#if hasShinuchi}
-                        <div
-                            class="ml-auto flex overflow-hidden rounded-md border text-sm"
-                        >
-                            {#each [false, true] as option (option)}
-                                <button
-                                    type="button"
-                                    class="px-3 py-1 {shinuchi === option
-                                        ? 'bg-muted font-semibold'
-                                        : 'text-muted-foreground'}"
-                                    onclick={() =>
-                                        setView(
-                                            version?.key ?? 'standard',
-                                            option,
-                                        )}
-                                >
-                                    {option ? 'Shin-uchi' : 'Normal'}
-                                </button>
-                            {/each}
-                        </div>
                     {/if}
                 </div>
             {/if}
@@ -665,6 +631,11 @@
                                     · {numberFormatter.format(
                                         board.player_count,
                                     )} players
+                                    {#if board.pp_max}
+                                        <span title="Every note Good"
+                                            >· max {Math.round(board.pp_max)} pp</span
+                                        >
+                                    {/if}
                                 </span>
                             </div>
                             <div class="flex items-center gap-3 text-sm">
@@ -693,11 +664,7 @@
                         </div>
 
                         <div class="divide-y">
-                            {@render entryRows(
-                                shinuchi
-                                    ? (board.shinuchi_entries ?? [])
-                                    : board.entries,
-                            )}
+                            {@render entryRows(board.entries)}
                         </div>
                         {#if board === difficulty && (difficulty.legacy?.length ?? 0) > 0}
                             <!-- Plays from before Waddamburo read this chart right (e.g. 譜面分岐 as its normal route): kept, unranked. -->

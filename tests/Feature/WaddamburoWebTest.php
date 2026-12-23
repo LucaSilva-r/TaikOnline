@@ -7,7 +7,9 @@ use App\Models\WdbPlay;
 use App\Models\WdbSong;
 use App\Services\WaddamburoRankAggregateService;
 use App\Services\WaddamburoSongs;
+use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -70,6 +72,42 @@ it('shows Waddamburo songs, leaderboards and boards, counting only ranked charts
     $this->get('/waddamburo/rankings')->assertInertia(fn (Assert $page) => $page
         ->component('Rankings')->has('entries', 1)->where('entries.0.total_score', 900000)
         ->where('entries.0.crown_counts.dondaful', 1));
+});
+
+it('ranks players by their best plays\' pp, the same chart of several games once, and by total score on its own tab', function (): void {
+    [$skilled, $busy] = [wdb_web_player(), wdb_web_player()];
+    $chart = fn (string $id, string $title, string $source, ?string $pattern = null, ?string $song = null): WdbChart => wdb_web_chart(['sha256' => str_repeat($id, 64),
+        'title' => $title, 'source' => $source, 'course' => 3, 'note_pattern' => $pattern, 'ranked_at' => now()], $song);
+    $play = function (Player $player, WdbChart $chart, float $pp): void {
+        wdb_web_play($player, $chart, 900000);
+        WdbPlay::query()->where('baid', $player->baid)->where('wdb_chart_id', $chart->id)->update(['pp' => $pp]);
+    };
+    $hard = $chart('a', 'Hard', 'Stock', str_repeat('1', 32), 'hard');
+    $copy = $chart('b', 'Hard on another game', 'Wii', str_repeat('1', 32));
+    $retimed = $chart('c', 'Hard', 'Nijiiro', str_repeat('2', 32), 'hard');
+    $second = $chart('d', 'Second', 'Stock');
+    $unranked = $chart('e', 'Unranked', 'TJA');
+    $unranked->update(['ranked_at' => null]);
+    foreach ([[$hard, 300], [$copy, 290], [$retimed, 280], [$second, 100], [$unranked, 999]] as [$on, $pp]) {
+        $play($skilled, $on, $pp);
+    }
+    foreach (range(0, 5) as $index) {
+        $play($busy, $chart((string) $index, "Easy {$index}", 'Stock'), 50);
+    }
+    foreach ([$skilled, $busy] as $player) {
+        app(WaddamburoRankAggregateService::class)->recompute($player);
+    }
+    // Precision weighs the best plays as pp does: 100 % on Hard, 50 % on Second; a bad retry does not count.
+    WdbPlay::query()->where('baid', $skilled->baid)->where('wdb_chart_id', $hard->id)->update(['good' => 0]);
+    WdbPlay::query()->where('baid', $skilled->baid)->where('wdb_chart_id', $second->id)->update(['great' => 0, 'good' => 100]);
+    wdb_web_play($skilled, $hard, 100000, miss: 500);
+    app(WaddamburoRankAggregateService::class)->recompute($skilled);
+
+    $this->get('/waddamburo/rankings')->assertInertia(fn (Assert $page) => $page->where('by', 'pp')->where('entries.0.precision', 75.64)
+        ->where('entries.0.user_id', $skilled->user_id)->where('entries.0.pp', 395)
+        ->where('entries.1.pp', 264.91));
+    $this->get('/waddamburo/rankings?by=score')->assertInertia(fn (Assert $page) => $page->where('by', 'score')
+        ->where('entries.0.user_id', $busy->user_id));
 });
 
 it('pages the rankings by 100 and always shows the viewer their own row', function (): void {
@@ -422,7 +460,7 @@ it('marks the charts a branched chart replaces legacy, unranked for good, their 
     $this->get('/waddamburo/rankings')->assertInertia(fn (Assert $page) => $page->has('entries', 0));
 });
 
-it('identifies AI battles from the displayed best play on each score board', function (int $options, string $entries): void {
+it('identifies AI battles from the displayed best play on the board', function (int $options, string $entries): void {
     $chart = wdb_web_chart(['sha256' => str_repeat('a', 64), 'title' => 'Synthetic battle', 'course' => 3, 'ranked_at' => now()]);
     $normalWinner = wdb_web_player();
     $aiWinner = wdb_web_player();
@@ -440,7 +478,7 @@ it('identifies AI battles from the displayed best play on each score board', fun
         ->where("difficulties.0.{$entries}.0.mode", 'normal')
         ->where("difficulties.0.{$entries}.1.user_id", $aiWinner->user_id)
         ->where("difficulties.0.{$entries}.1.mode", 'ai_battle'));
-})->with(['standard scores' => [0, 'entries'], 'Shin-uchi scores' => [2, 'shinuchi_entries']]);
+})->with(['standard scores' => [0, 'entries'], 'Shin-uchi scores' => [2, 'entries']]);
 
 it('files Wii and Wii U charts under the game\'s song, Standard and the outlier versions when the systems chart it differently', function (): void {
     $chart = fn (string $sha, int $course, string $source = 'Stock') => WdbChart::query()->create(
@@ -498,4 +536,22 @@ it('drops Stock links to arcade charts an export no longer lists, keeping played
     expect($older->songs()->count())->toBe(0)
         ->and($played->songs()->count())->toBe(1)
         ->and($retired->songs()->count())->toBe(1);
+});
+
+it('rates the ranked charts not rated yet and shows their most pp', function (): void {
+    config(['services.waddamburo.scorer' => PHP_BINARY]); // any executable: the process is faked
+    Process::fake(fn (PendingProcess $process) => Process::result(collect(explode("\n", trim((string) $process->input)))
+        ->map(fn (string $line): array => json_decode($line, true))
+        ->map(fn (array $chart): string => json_encode(['id' => $chart['id'],
+            ...($chart['notes'] === base64_encode('bad') ? ['error' => 'Unreadable'] : ['pp_max' => 512.5])]))->implode("\n")));
+    $chart = fn (string $id, string $notes, bool $ranked = true): WdbChart => wdb_web_chart(['sha256' => str_repeat($id, 64),
+        'title' => "Song {$id}", 'source' => 'Stock', 'course' => 3, 'notes' => $notes, 'ranked_at' => $ranked ? now() : null]);
+    [$good, $bad, $unranked] = [$chart('a', 'good'), $chart('b', 'bad'), $chart('c', 'good', false)];
+
+    $this->artisan('app:rate-waddamburo-charts')->expectsOutput('Rated 2 chart(s).')->assertSuccessful();
+    $this->artisan('app:rate-waddamburo-charts')->expectsOutput('Rated 0 chart(s).')->assertSuccessful();
+
+    expect($bad->fresh()->pp_max)->toEqual(0)->and($unranked->fresh()->pp_max)->toBeNull();
+    $this->get("/waddamburo/songs/{$good->songs()->value('wdb_songs.id')}")
+        ->assertInertia(fn (Assert $page) => $page->where('difficulties.0.pp_max', 512.5));
 });

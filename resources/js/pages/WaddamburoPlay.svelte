@@ -33,6 +33,10 @@
     type Play = {
         id: string;
         score: number;
+        /** Null on charts that are not ranked, and until scored. */
+        pp: number | null;
+        /** The most the chart can give (null until rated). */
+        pp_max: number | null;
         great: number;
         good: number;
         miss: number;
@@ -297,6 +301,11 @@
                     </div>
                     <div class="text-sm text-muted-foreground">
                         {crownLabel(play.crown)} · {play.precision.toFixed(2)}%
+                        {#if play.pp !== null}
+                            · {Math.round(play.pp)}{play.pp_max
+                                ? ` / ${Math.round(play.pp_max)}`
+                                : ''} pp
+                        {/if}
                         {#if play.placement !== null}
                             · #{play.placement} on this chart
                         {/if}

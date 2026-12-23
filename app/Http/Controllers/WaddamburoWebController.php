@@ -55,7 +55,8 @@ class WaddamburoWebController extends Controller
 
     public function rankings(Request $request, WaddamburoRankAggregateService $aggregates): Response
     {
-        [$shown, $own, $pages] = RankingController::page($aggregates->standings($this->viewerBaid())->toBase(), $request);
+        $by = $request->query('by') === 'score' ? 'score' : 'pp';
+        [$shown, $own, $pages] = RankingController::page($aggregates->standings($this->viewerBaid(), $by)->toBase(), $request);
         $userIds = $shown->concat($own)->pluck('user_id')->unique()->values();
         $users = User::query()->whereIn('id', $userIds)->get()->keyBy('id');
         // Keyed by their place in the standings.
@@ -69,6 +70,7 @@ class WaddamburoWebController extends Controller
                 'player_name' => $user?->name ?? 'Unknown',
                 'avatar' => $user?->avatar,
                 'total_score' => (int) $row->total_score,
+                'pp' => (float) $row->pp,
                 'ranked_song_count' => (int) $row->ranked_song_count,
                 'precision' => (float) $row->precision,
                 'crown_counts' => $this->crowns($row),
@@ -80,6 +82,7 @@ class WaddamburoWebController extends Controller
             'danRanks' => app(WaddamburoDanRank::class)->forUsers($userIds),
             'entries' => $shown->map($entry)->values()->all(),
             'own' => $own->map($entry)->first(),
+            'by' => $by,
             'pages' => $pages,
         ]);
     }
@@ -252,8 +255,8 @@ class WaddamburoWebController extends Controller
         [$difficulties, $versions, $boards] = $this->difficultyBoards($charts);
         $recentPlays = $this->songRecentPlays($chartIds);
         $userIds = collect($difficulties)->concat($boards)->flatMap(fn (array $board): array => [
-            ...$board['entries'], ...$board['shinuchi_entries'],
-            ...collect($board['legacy'] ?? [])->flatMap(fn (array $legacy): array => [...$legacy['entries'], ...$legacy['shinuchi_entries']])->all(),
+            ...$board['entries'],
+            ...collect($board['legacy'] ?? [])->flatMap(fn (array $legacy): array => $legacy['entries'])->all(),
         ])->merge($recentPlays)->pluck('user_id');
 
         return [
@@ -311,6 +314,7 @@ class WaddamburoWebController extends Controller
             'summary' => $summary ? [
                 'rank' => $standings->search(fn (PlayerVersionStats $row) => $row->user_id === $user->id) + 1,
                 'total_score' => (int) $summary->total_score,
+                'pp' => (float) $summary->pp,
                 'ranked_song_count' => (int) $summary->ranked_song_count,
                 'played_song_count' => (int) $summary->played_song_count,
                 'precision' => (float) $summary->precision,
@@ -449,20 +453,16 @@ class WaddamburoWebController extends Controller
         // The board's charts whose notes are not today's (timing or scroll edits are not worth a mark).
         $older = count($boardIds) === 1 ? [] : WdbChart::query()->whereIn('id', $boardIds)->where('note_pattern', '<>', $chart->note_pattern)->pluck('id')->all();
         $rows = WaddamburoRankAggregateService::bests(fn (QueryBuilder $query) => $query->whereIn('wdb_plays.wdb_chart_id', $boardIds), viewerBaid: $viewerBaid)
-            ->orderByDesc('best_score')
+            ->orderByDesc('best_rank')
             ->get();
-        $shinuchi = WaddamburoRankAggregateService::bests(fn (QueryBuilder $query) => $query->whereIn('wdb_plays.wdb_chart_id', $boardIds), shinuchi: true, viewerBaid: $viewerBaid)
-            ->orderByDesc('best_score')
-            ->get();
-        $players = Player::query()->whereIn('baid', $rows->pluck('baid')->merge($shinuchi->pluck('baid')))->with('user')->get()->keyBy('baid');
+        $players = Player::query()->whereIn('baid', $rows->pluck('baid'))->with('user')->get()->keyBy('baid');
         // Each player's best play itself (the earlier one on a tie, as the game's leaderboard), for its counts.
-        $bestPlays = fn (bool $shinuchi): Collection => WdbPlay::query()
+        $plays = WdbPlay::query()
             ->fromSub(WdbPlay::query()->select(['id', 'baid', 'wdb_chart_id', 'mode', 'great', 'good', 'miss', 'max_combo', 'rolls'])
-                ->selectRaw('ROW_NUMBER() OVER (PARTITION BY baid ORDER BY score DESC, played_at ASC) AS player_best')
-                ->whereIn('wdb_chart_id', $boardIds)->whereNotNull('rescored_at')->visibleTo($viewerBaid)
-                ->whereRaw('(options & ?) '.($shinuchi ? '<>' : '=').' 0', [WdbPlay::SHINUCHI]), 'wdb_plays')
+                ->selectRaw('ROW_NUMBER() OVER (PARTITION BY baid ORDER BY score DESC, rolls DESC, played_at ASC) AS player_best')
+                ->whereIn('wdb_chart_id', $boardIds)->whereNotNull('rescored_at')->visibleTo($viewerBaid), 'wdb_plays')
             ->where('player_best', 1)->get()->keyBy('baid');
-        $entries = fn (Collection $rows, Collection $plays): array => $rows->filter(fn ($row) => $players->get($row->baid)?->user !== null)->take(20)->values()->map(function ($row, int $index) use ($players, $plays, $chart, $older): array {
+        $entries = $rows->filter(fn ($row) => $players->get($row->baid)?->user !== null)->take(20)->values()->map(function ($row, int $index) use ($players, $plays, $chart, $older): array {
             $user = $players->get($row->baid)->user;
             $play = $plays->get($row->baid);
 
@@ -488,12 +488,11 @@ class WaddamburoWebController extends Controller
             'name' => $chart->difficulty,
             'sources' => array_map(fn (string $source): string => self::SOURCES[$source] ?? $source, $chart->sources ?? []),
             'external_url' => $chart->osuUrl(),
+            'pp_max' => $chart->ranked_at === null ? null : $chart->pp_max,
             'play_count' => WdbPlay::query()->whereIn('wdb_chart_id', $boardIds)->visibleTo($viewerBaid)->count(),
             'player_count' => $rows->count(),
             'crown_counts' => ['clear' => $rows->where('best_crown', 1)->count(), 'gold' => $rows->where('best_crown', 2)->count(), 'dondaful' => $rows->where('best_crown', 3)->count()],
-            'entries' => $entries($rows, $bestPlays(false)),
-            // 真打 plays rank on their own board (another scale).
-            'shinuchi_entries' => $entries($shinuchi, $bestPlays(true)),
+            'entries' => $entries,
         ];
     }
 
@@ -632,7 +631,7 @@ class WaddamburoWebController extends Controller
         $rows = WaddamburoRankAggregateService::bests(fn (QueryBuilder $query) => $query
             ->where('wdb_plays.baid', $player->baid)
             ->whereIn('wdb_plays.wdb_chart_id', $visible), viewerBaid: $this->viewerBaid())
-            ->orderByDesc('best_score')->limit(10)->get();
+            ->orderByDesc('best_pp')->orderByDesc('best_rank')->limit(10)->get();
         $charts = WdbChart::query()->whereIn('id', $rows->pluck('wdb_chart_id'))->get()->keyBy('id');
 
         return $rows->map(function ($row) use ($charts): array {
@@ -642,12 +641,12 @@ class WaddamburoWebController extends Controller
                 'song_title' => $chart?->title ?? 'Unknown chart',
                 'song_id' => $chart === null ? null : $this->songId($chart), 'song_no' => (int) $row->wdb_chart_id,
                 'level' => (int) ($chart?->course ?? 0) + 1, 'difficulty' => $chart?->difficulty,
-                'score' => (int) $row->best_score,
+                'score' => (int) $row->best_score, 'pp' => (float) $row->best_pp,
                 'score_rank' => 0, 'crown' => (int) $row->best_crown,
                 'counts_for_leaderboard' => $chart?->ranked_at !== null,
                 'placement' => DB::query()->fromSub(WaddamburoRankAggregateService::bests(fn (QueryBuilder $query) => $query
                     ->whereIn('wdb_plays.wdb_chart_id', $chart?->boardIds() ?? []), viewerBaid: $this->viewerBaid()), 'bests')
-                    ->where('best_score', '>', $row->best_score)->count() + 1,
+                    ->where('best_rank', '>', $row->best_rank)->count() + 1,
             ];
         })->all();
     }
@@ -727,6 +726,6 @@ class WaddamburoWebController extends Controller
 
     private function emptySummary(): array
     {
-        return ['rank' => null, 'total_score' => 0, 'ranked_song_count' => 0, 'played_song_count' => 0, 'precision' => 0.0, 'crown_counts' => ['none' => 0, 'clear' => 0, 'gold' => 0, 'dondaful' => 0]];
+        return ['rank' => null, 'total_score' => 0, 'pp' => 0.0, 'ranked_song_count' => 0, 'played_song_count' => 0, 'precision' => 0.0, 'crown_counts' => ['none' => 0, 'clear' => 0, 'gold' => 0, 'dondaful' => 0]];
     }
 }

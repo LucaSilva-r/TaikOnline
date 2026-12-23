@@ -58,6 +58,41 @@ class WaddamburoScorer
     }
 
     /**
+     * Stores the most pp each chart can give (0: the scorer cannot read it). Returns how many it rated; none
+     * without a scorer, or with one from before pp.
+     *
+     * @param  Collection<int, WdbChart>  $charts
+     */
+    public function rate(Collection $charts): int
+    {
+        $scorer = config('services.waddamburo.scorer');
+        if (! is_string($scorer) || $scorer === '' || ! is_executable($scorer)) {
+            return 0;
+        }
+        $rated = 0;
+        foreach ($charts->chunk(self::BATCH) as $batch) {
+            $run = Process::input($batch->map(fn (WdbChart $chart): string => json_encode([
+                'id' => (string) $chart->id, 'notes' => base64_encode((string) $chart->notes), 'source' => $chart->source,
+            ], JSON_THROW_ON_ERROR))->implode("\n")."\n")->timeout(600)->path(sys_get_temp_dir())->run([$scorer, '--rescore']);
+            if ($run->failed()) {
+                Log::error('Waddamburo scorer failed to rate charts.', ['exit' => $run->exitCode(), 'error' => $run->errorOutput()]);
+
+                continue;
+            }
+            foreach (preg_split('/\R/', trim($run->output()), flags: PREG_SPLIT_NO_EMPTY) as $line) {
+                $result = json_decode($line, true);
+                if (! is_array($result) || ! isset($result['id']) || (! isset($result['pp_max']) && ! isset($result['error']))) {
+                    continue;
+                }
+                WdbChart::query()->whereKey((int) $result['id'])->update(['pp_max' => $result['pp_max'] ?? 0]);
+                $rated++;
+            }
+        }
+
+        return $rated;
+    }
+
+    /**
      * Rescores the plays whose chart has notes (the rest wait for their chart). Returns the players whose
      * plays scored, how many scored or failed, and every score that moved.
      *
@@ -182,6 +217,8 @@ class WaddamburoScorer
             }
             $play->update([
                 ...$scored,
+                // What the play is worth, by its notes' difficulty; an older scorer gives none.
+                'pp' => $result['pp'] ?? null,
                 'rescored_at' => now(),
                 'timeline' => isset($result['timeline']) ? gzencode(json_encode($result['timeline'], JSON_THROW_ON_ERROR), 9) : null,
                 // For moderators: how fast it drummed on rolls and balloons (raw hits, capped ones too).

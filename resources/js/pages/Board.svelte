@@ -1,5 +1,7 @@
 <script lang="ts">
-    import AccountStanding, { type Standing } from '@/components/AccountStanding.svelte';
+    import AccountStanding, {
+        type Standing,
+    } from '@/components/AccountStanding.svelte';
     import AiBattleBoard from '@/components/AiBattleBoard.svelte';
     import type { AiBattleBoardData } from '@/components/AiBattleBoard.svelte';
     import AppHead from '@/components/AppHead.svelte';
@@ -24,7 +26,10 @@
     import Activity from 'lucide-svelte/icons/activity';
     import Award from 'lucide-svelte/icons/award';
     import DanMedals from '@/components/DanMedals.svelte';
-    import type { DanSeries, DisplayDanRank } from '@/components/DanMedals.svelte';
+    import type {
+        DanSeries,
+        DisplayDanRank,
+    } from '@/components/DanMedals.svelte';
     import CalendarDays from 'lucide-svelte/icons/calendar-days';
     import Crown from 'lucide-svelte/icons/crown';
     import Drum from 'lucide-svelte/icons/drum';
@@ -64,6 +69,8 @@
     type Summary = {
         rank: number | null;
         total_score: number;
+        /** Waddamburo only. */
+        pp?: number;
         ranked_song_count: number;
         played_song_count: number;
         crown_counts: CrownCounts;
@@ -108,6 +115,7 @@
         level: number;
         difficulty?: string | null;
         score: number;
+        pp?: number;
         score_rank: number;
         crown: number;
         placement: number;
@@ -264,6 +272,15 @@
                 : '-',
             icon: Trophy,
         },
+        ...(summary.pp === undefined
+            ? []
+            : [
+                  {
+                      label: 'Performance',
+                      value: `${numberFormatter.format(Math.round(summary.pp))} pp`,
+                      icon: Medal,
+                  },
+              ]),
         {
             label: 'Total Score',
             value: numberFormatter.format(summary.total_score),
@@ -329,15 +346,19 @@
         }
 
         const stopListening = realtimeUrl
-            ? listenPublic(realtimeUrl, `wdb.status.${profile.id}`, (event, data) => {
-                  if (event !== 'status') {
-                      return;
-                  }
+            ? listenPublic(
+                  realtimeUrl,
+                  `wdb.status.${profile.id}`,
+                  (event, data) => {
+                      if (event !== 'status') {
+                          return;
+                      }
 
-                  const next = data as OnlineStatus | { state: 'offline' };
-                  status = next.state === 'offline' ? null : next;
-                  expireLater();
-              })
+                      const next = data as OnlineStatus | { state: 'offline' };
+                      status = next.state === 'offline' ? null : next;
+                      expireLater();
+                  },
+              )
             : undefined;
 
         return () => {
@@ -353,7 +374,9 @@
         }
 
         if (state === 'online') {
-            return opponent ? `In an online room with ${opponent.name}` : 'Online';
+            return opponent
+                ? `In an online room with ${opponent.name}`
+                : 'Online';
         }
 
         return (
@@ -425,7 +448,11 @@
                     </div>
                     <div class="flex min-w-0 items-center gap-2">
                         <DanRankTag userId={profile.id} />
-                        <h1 class="truncate text-3xl font-semibold tracking-tight">{profile.name}</h1>
+                        <h1
+                            class="truncate text-3xl font-semibold tracking-tight"
+                        >
+                            {profile.name}
+                        </h1>
                     </div>
                     <p class="mt-1 text-sm text-muted-foreground">
                         {profile.mydon_name ?? 'No MyDon profile linked'}
@@ -434,7 +461,9 @@
                         <p
                             class={[
                                 'mt-1 truncate text-sm font-medium',
-                                status.state === 'afk' ? 'text-orange-600 dark:text-orange-400' : 'text-green-600 dark:text-green-400',
+                                status.state === 'afk'
+                                    ? 'text-orange-600 dark:text-orange-400'
+                                    : 'text-green-600 dark:text-green-400',
                             ]}
                         >
                             {statusText(status)}
@@ -1164,7 +1193,11 @@
                     Dan Dojo (段位道場)
                 </h2>
             </div>
-            <DanMedals series={danProgress} selected={displayDanRank} canChoose={canChooseDanRank} />
+            <DanMedals
+                series={danProgress}
+                selected={displayDanRank}
+                canChoose={canChooseDanRank}
+            />
         </section>
     {/if}
 
@@ -1265,7 +1298,10 @@
                         <Link
                             href={toUrl(
                                 play.play_id
-                                    ? playsShow({ ...taikoParam, id: play.play_id })
+                                    ? playsShow({
+                                          ...taikoParam,
+                                          id: play.play_id,
+                                      })
                                     : songsShow({
                                           ...taikoParam,
                                           song: play.song_id ?? play.song_no,
@@ -1407,7 +1443,9 @@
                                     class="mt-1 inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"
                                 >
                                     <Medal class="size-3" />
-                                    Best
+                                    {best.pp
+                                        ? `${numberFormatter.format(Math.round(best.pp))} pp`
+                                        : 'Best'}
                                 </div>
                             </div>
                         </Link>

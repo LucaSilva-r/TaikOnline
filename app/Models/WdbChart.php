@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
  * own name where courses are not named (osu!); the osu ids link it on osu.ppy.sh. A chart of the community repository has a slot
  * (community_slot_id): the charts its file has had share one board (boardIds, BOARD_SQL), but for the retired ones (legacy_at).
  */
-#[Fillable(['sha256', 'notes', 'title', 'subtitle', 'title_en', 'subtitle_en', 'source', 'is_stock', 'course', 'level', 'roll_max', 'difficulty',
+#[Fillable(['sha256', 'notes', 'title', 'subtitle', 'title_en', 'subtitle_en', 'source', 'is_stock', 'course', 'level', 'roll_max', 'pp_max', 'difficulty',
     'osu_beatmap_id', 'osu_beatmapset_id', 'ranked_at', 'legacy_at', 'community_slot_id', 'note_count', 'note_pattern'])]
 #[Hidden(['notes'])]
 class WdbChart extends Model

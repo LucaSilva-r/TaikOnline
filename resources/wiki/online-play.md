@@ -13,7 +13,9 @@ Arcade cabinets use a separate card-pairing workflow and operator-issued credent
 
 ## Scores and rankings
 
-In local single-player Song Select, highlight a song and press **L** to open its score browser. Left and Right select a course; Up and Down select a play. **Q** switches between the leaderboard and your own plays. **Tab** switches the normal and Shinuchi leaderboards when viewing rankings. Enter opens a selected replay.
+In local single-player Song Select, highlight a song and press **L** to open its score browser. Left and Right select a course; Up and Down select a play. **Q** switches between the leaderboard and your own plays. Enter opens a selected replay.
+
+The website's **Rankings** page has two lists. **Performance** (pp) goes by skill: each play is worth more the harder the chart's notes are and the better you hit them, measured from the notes and not from the star rating. Your best play counts in full, the next for 95%, then 90%, and so on, so playing more easy songs barely moves you. The same chart from different games counts once, and drumrolls and balloons do not count. **Precision** goes by the same best plays with the same weights, so retries and easy songs hardly change it. **Total score** adds up your best score on every ranked chart.
 
 Guest plays are local. Failed plays also stay on the PC and do not receive an online rank or crown. Replays, practice, Auto Play, and a run that enters an editor do not save a new ranked result. Closing the editor does not restore that run's eligibility: restart normally to record another play.
 

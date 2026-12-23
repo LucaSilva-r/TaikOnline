@@ -13,8 +13,9 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Waddamburo's standings, osu!-style: each player's best score per ranked chart, summed. Unranked
- * charts keep their leaderboards but never count here. Only plays the server scored count.
+ * Waddamburo's standings, osu!-style: by pp (what each player's best plays are worth, see totalPp), or by total score
+ * (their best score per ranked chart, summed). Unranked charts keep their leaderboards but never count here. Only plays
+ * the server scored count.
  */
 class WaddamburoRankAggregateService
 {
@@ -24,35 +25,40 @@ class WaddamburoRankAggregateService
     public const CROWN_SQL = 'CASE WHEN wdb_plays.cleared AND wdb_plays.miss = 0 AND wdb_plays.good = 0 THEN 3 '
         .'WHEN wdb_plays.cleared AND wdb_plays.miss = 0 THEN 2 WHEN wdb_plays.cleared THEN 1 ELSE 0 END';
 
+    /** What ranks one play: its score, then its drumroll hits (which score nothing). */
+    public const RANK_SQL = '(CAST(wdb_plays.score AS BIGINT) * 1000000 + wdb_plays.rolls)';
+
+    /** What each next best play still counts for in a player's pp. */
+    private const PP_DECAY = 0.95;
+
     /**
-     * Each player's best per board (its chart; a community slot's current one), over the plays the viewer may see (WdbPlay::visibleTo). Normal plays
-     * only, or with $shinuchi only 真打 plays (they score on their own scale, so they rank apart and never
-     * count toward the site's totals).
+     * Each player's best per board (its chart; a community slot's current one), over the plays the viewer may see (WdbPlay::visibleTo). 真打 plays
+     * score as any other (scoring version 11), so they count too.
      */
-    public static function bests(?callable $filter = null, bool $shinuchi = false, ?int $viewerBaid = null): Builder
+    public static function bests(?callable $filter = null, ?int $viewerBaid = null): Builder
     {
         return DB::table('wdb_plays')
             ->join('wdb_charts', 'wdb_charts.id', '=', 'wdb_plays.wdb_chart_id')
             ->tap(WdbChart::joinBoards(...))
             ->tap(fn (Builder $query) => WdbPlay::visibility($query, $viewerBaid))
-            ->whereRaw('(wdb_plays.options & ?) '.($shinuchi ? '<>' : '=').' 0', [WdbPlay::SHINUCHI])
             ->whereNotNull('wdb_plays.rescored_at')
             ->when($filter !== null, $filter)
             ->groupBy('wdb_plays.baid', DB::raw(WdbChart::BOARD_SQL))
             ->select('wdb_plays.baid')
             ->selectRaw(WdbChart::BOARD_SQL.' AS wdb_chart_id')
             ->selectRaw('MAX(wdb_plays.score) AS best_score')
+            ->selectRaw('MAX('.self::RANK_SQL.') AS best_rank')
+            ->selectRaw('COALESCE(MAX(CASE WHEN wdb_charts.ranked_at IS NOT NULL THEN wdb_plays.pp END), 0) AS best_pp')
             ->selectRaw('MAX('.self::CROWN_SQL.') AS best_crown');
     }
 
     public function recompute(Player $player): void
     {
-        $ranked = fn (bool $shinuchi): Collection => self::bests(fn (Builder $query) => $query
+        $bests = self::bests(fn (Builder $query) => $query
             ->where('wdb_plays.baid', $player->baid)
-            ->whereNotNull('wdb_charts.ranked_at'), $shinuchi, (int) $player->baid)->get();
-        $normal = $ranked(false);
-        $bests = self::songBests($normal);
-        $played = self::songBests($normal->concat($ranked(true))->unique('wdb_chart_id'))->count();
+            ->whereNotNull('wdb_charts.ranked_at'), (int) $player->baid)->get();
+        $ranked = $bests;
+        $bests = self::songBests($bests);
         $crowns = $bests->countBy(fn (object $best): int => (int) $best->best_crown);
 
         $plays = DB::table('wdb_plays')
@@ -61,35 +67,67 @@ class WaddamburoRankAggregateService
             ->whereNotNull('wdb_charts.ranked_at')
             ->whereNotNull('wdb_plays.rescored_at')
             ->tap(fn (Builder $query) => WdbPlay::visibility($query, (int) $player->baid))
-            ->selectRaw('COALESCE(SUM(great), 0) AS great_total')
-            ->selectRaw('COALESCE(SUM(good), 0) AS good_total')
-            ->selectRaw('COALESCE(SUM(miss), 0) AS miss_total')
-            ->first();
-
-        $great = (int) ($plays->great_total ?? 0);
-        $good = (int) ($plays->good_total ?? 0);
-        $miss = (int) ($plays->miss_total ?? 0);
+            ->tap(WdbChart::joinBoards(...))
+            ->selectRaw(WdbChart::BOARD_SQL.' AS board, wdb_plays.great, wdb_plays.good, wdb_plays.miss')
+            ->orderByRaw('COALESCE(wdb_plays.pp, 0)')->orderBy('wdb_plays.score')
+            ->get();
+        // keyBy keeps each board's last play: the one worth the most.
+        [$pp, $precision] = self::weighted($ranked, $plays->keyBy('board'));
         PlayerVersionStats::query()->updateOrCreate(
             ['baid' => $player->baid, 'game_version' => self::SCOPE],
             [
                 'user_id' => $player->user_id,
                 'total_score' => (int) $bests->sum('best_score'),
+                'pp' => $pp,
                 'ranked_song_count' => $bests->count(),
-                'played_song_count' => $played,
+                'played_song_count' => $bests->count(),
                 'crown_none' => $crowns[0] ?? 0,
                 'crown_clear' => $crowns[1] ?? 0,
                 'crown_gold' => $crowns[2] ?? 0,
                 'crown_dondaful' => $crowns[3] ?? 0,
-                'good_total' => $great,
-                'ok_total' => $good,
-                'miss_total' => $miss,
-                'precision' => PlayerRankAggregateService::precision($great, $good, $miss),
+                'good_total' => (int) $plays->sum('great'),
+                'ok_total' => (int) $plays->sum('good'),
+                'miss_total' => (int) $plays->sum('miss'),
+                'precision' => $precision,
             ],
         );
     }
 
     /**
-     * One player's bests as the standings count them: a community chart is another copy of an official song, so where the
+     * One player's pp and precision, both osu!'s way: their best play in full and each next one for less, so harder and
+     * better plays raise the pp and more of the same barely does, and easy charts and retries hardly touch the precision. The same notes, or a song's same difficulty, count once whatever game they are from.
+     *
+     * @param  Collection<int, object>  $bests  bests() rows of one player
+     * @param  Collection<int, object>  $plays  the play worth the most on each board, by its chart id
+     * @return array{float, float}
+     */
+    private static function weighted(Collection $bests, Collection $plays): array
+    {
+        $ids = $bests->pluck('wdb_chart_id');
+        $charts = DB::table('wdb_charts')->whereIn('id', $ids)->get(['id', 'course', 'note_pattern'])->keyBy('id');
+        $songs = DB::table('wdb_chart_song')->whereIn('wdb_chart_id', $ids)->distinct()->get(['wdb_chart_id', 'wdb_song_id'])->groupBy('wdb_chart_id');
+        $seen = [];
+        $total = $precision = $weights = 0.0;
+        $weight = 1.0;
+        foreach ($bests->sortBy([['best_pp', 'desc'], ['best_score', 'desc']]) as $best) {
+            $chart = $charts[$best->wdb_chart_id];
+            $same = $songs->get($best->wdb_chart_id, collect())->map(fn (object $link): string => $link->wdb_song_id.':'.$chart->course)
+                ->push($chart->note_pattern ?? 'chart:'.$chart->id)->flip()->all();
+            if (array_intersect_key($same, $seen) === []) {
+                $play = $plays[$best->wdb_chart_id];
+                $total += $best->best_pp * $weight;
+                $precision += PlayerRankAggregateService::precision((int) $play->great, (int) $play->good, (int) $play->miss) * $weight;
+                $weights += $weight;
+                $weight *= self::PP_DECAY;
+            }
+            $seen += $same;
+        }
+
+        return [round($total, 2), $weights > 0 ? round($precision / $weights, 2) : 0.0];
+    }
+
+    /**
+     * One player's bests as the total score counts them: a community chart is another copy of an official song, so where the
      * player has both, the difficulty counts once, with the better score and crown. Official charts all count.
      *
      * @param  Collection<int, object>  $bests  bests() rows of one player
@@ -140,9 +178,10 @@ class WaddamburoRankAggregateService
     /**
      * The standings as the viewer sees them: restricted (banned) and shadowbanned players only by themselves.
      *
+     * @param  'pp'|'score'  $by
      * @return Collection<int, PlayerVersionStats>
      */
-    public function standings(?int $viewerBaid = null): Collection
+    public function standings(?int $viewerBaid = null, string $by = 'pp'): Collection
     {
         return PlayerVersionStats::query()
             ->where('game_version', self::SCOPE)
@@ -150,6 +189,7 @@ class WaddamburoRankAggregateService
                 ->when($viewerBaid !== null, fn ($others) => $others->where('baid', '<>', $viewerBaid))->select('baid'))
             ->whereNotNull('user_id')
             ->where('ranked_song_count', '>', 0)
+            ->when($by === 'pp', fn ($query) => $query->orderByDesc('pp'))
             ->orderByDesc('total_score')
             ->orderByDesc('ranked_song_count')
             ->orderBy('user_id')

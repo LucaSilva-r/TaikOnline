@@ -85,7 +85,7 @@ it('lists the player\'s own plays best first and hands out any play\'s replay', 
     $this->withoutToken()->getJson("/api/wdb/plays/{$theirs->id}/replay")->assertUnauthorized();
 });
 
-it('keeps 真打 plays on their own board, with their options and seed', function (): void {
+it('ranks 真打 plays with the others, with their options and seed', function (): void {
     $chart = WdbChart::query()->create(['sha256' => str_repeat('e', 64), 'course' => 3]);
     $ann = wdb_score_player('Ann');
     wdb_score_play($ann, $chart, 800_000, '2026-10-01T10:00:00Z');
@@ -95,13 +95,22 @@ it('keeps 真打 plays on their own board, with their options and seed', functio
 
     $this->withToken($token)->getJson($url)->assertOk()
         ->assertJsonCount(1, 'scores')
-        ->assertJsonPath('scores.0.score', 800_000)
-        ->assertJsonPath('scores.0.options', 0);
-    $this->withToken($token)->getJson($url.'?shinuchi=1')->assertOk()
-        ->assertJsonCount(1, 'scores')
         ->assertJsonPath('scores.0.score', 990_000)
         ->assertJsonPath('scores.0.options', 258)
         ->assertJsonPath('scores.0.seed', 42);
+});
+
+it('ranks equal scores by drumroll hits', function (): void {
+    $chart = WdbChart::query()->create(['sha256' => str_repeat('f', 64), 'course' => 3]);
+    [$ann, $ben] = [wdb_score_player('Ann'), wdb_score_player('Ben')];
+    wdb_score_play($ann, $chart, 1_000_000, '2026-10-01T10:00:00Z')->forceFill(['rolls' => 10])->save();
+    wdb_score_play($ben, $chart, 1_000_000, '2026-10-02T10:00:00Z')->forceFill(['rolls' => 30])->save();
+    $token = $ann->user->createToken('test', ['wdb'])->plainTextToken;
+
+    $this->withToken($token)->getJson('/api/wdb/charts/'.$chart->sha256.'/scores')->assertOk()
+        ->assertJsonPath('scores.0.name', 'Ben')->assertJsonPath('mine.rank', 2);
+    $this->withToken($token)->postJson('/api/wdb/rankings', ['charts' => [$chart->sha256]])->assertOk()
+        ->assertJsonPath("rankings.{$chart->sha256}.0.rolls", 30)->assertJsonPath("rankings.{$chart->sha256}.1.rolls", 10);
 });
 
 it('names a play\'s options as the game does', function (): void {

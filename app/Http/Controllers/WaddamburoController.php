@@ -212,15 +212,14 @@ class WaddamburoController extends Controller
         $viewerBaid = $this->isCabinet($request) ? null : $request->user()->player?->baid;
         foreach ($charts as $chart) {
             // ponytail: every mode and scoring version counts; filter by ranked/min_scoring_version later.
-            // Normal scores only: 真打 plays score on another scale. Only plays the server scored.
+            // Only plays the server scored.
             $rankings[$chart->sha256] = WdbPlay::query()
                 ->whereIn('wdb_chart_id', $chart->boardIds())
                 ->whereNotNull('rescored_at')
                 ->visibleTo($viewerBaid)
-                ->whereRaw('(options & ?) = 0', [WdbPlay::SHINUCHI])
-                ->selectRaw('baid, MAX(score) AS best')
+                ->selectRaw('baid, MAX(score) AS best, MAX('.WaddamburoRankAggregateService::RANK_SQL.') AS best_rank')
                 ->groupBy('baid')
-                ->orderByDesc('best')
+                ->orderByDesc('best_rank')
                 ->limit(3)
                 ->with('player:baid,mydon_name,user_id', 'player.user:id,name')
                 ->get()
@@ -229,6 +228,7 @@ class WaddamburoController extends Controller
                     // The account's public name (as on the name boards), else the Don-chan's.
                     'name' => (string) ($best->player?->user?->name ?? $best->player?->mydon_name ?? ''),
                     'score' => (int) $best->best,
+                    'rolls' => (int) $best->best_rank % 1_000_000,
                 ])
                 ->all();
         }
@@ -273,8 +273,7 @@ class WaddamburoController extends Controller
                 ->orOn(fn ($slot) => $slot->on('versions.community_slot_id', '=', 'wdb_charts.community_slot_id')
                     ->whereNull('versions.legacy_at')->whereNull('wdb_charts.legacy_at')))
             ->groupBy('versions.sha256')
-            // The best normal score (真打 ones are on another scale); a crown from any play.
-            ->selectRaw('versions.sha256, MAX(CASE WHEN (wdb_plays.options & '.WdbPlay::SHINUCHI.') = 0 THEN wdb_plays.score END) AS score, '
+            ->selectRaw('versions.sha256, MAX(wdb_plays.score) AS score, '
                 .'MAX(CASE WHEN wdb_plays.cleared AND wdb_plays.miss = 0 THEN 2 WHEN wdb_plays.cleared THEN 1 ELSE 0 END) AS crown')
             ->get()
             ->map(fn ($best): array => [

@@ -54,6 +54,8 @@ class SyncCommunityCommand extends Command
         WdbPlay::query()->whereNull('rescored_at')->whereIn('wdb_chart_id', DB::table('wdb_charts')->select('id')->whereNotNull('community_slot_id'))
             ->chunkById(500, fn ($plays) => $scorer->rescore($plays));
         Player::query()->whereIn('baid', $links['players'])->get()->each(fn (Player $player) => $aggregates->recompute($player));
+        // An edited chart is a new one, with a most pp of its own; plays keep the pp of the notes they were played on.
+        $this->call('app:rate-waddamburo-charts');
         Cache::forget(WaddamburoDanController::CATALOGUE_KEY);
         Cache::forget(WaddamburoController::RANKED_CHARTS_KEY);
         if ($result === null) {

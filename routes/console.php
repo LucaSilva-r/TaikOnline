@@ -15,6 +15,8 @@ Schedule::command('app:record-player-rank-snapshots')
 
 Schedule::command('model:prune', ['--model' => [BlockedEmail::class]])->daily();
 
+Schedule::command('app:rate-waddamburo-charts')->hourly()->withoutOverlapping();
+
 // The song database it reads updates at 15:00 UTC.
 Schedule::command('app:sync-community')
     ->dailyAt('16:00')

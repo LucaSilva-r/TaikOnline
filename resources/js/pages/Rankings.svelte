@@ -31,6 +31,8 @@
         player_name: string;
         avatar: string | null;
         total_score: number;
+        /** Waddamburo only. */
+        pp?: number;
         ranked_song_count: number;
         precision: number;
         crown_counts: CrownCounts;
@@ -41,11 +43,13 @@
         entries,
         own = null,
         pages,
+        by = 'score',
     }: {
         gameVersion: { value: string; label: string };
         entries: RankingEntry[];
         own?: RankingEntry | null;
         pages: { current: number; last: number; total: number };
+        by?: 'pp' | 'score';
     } = $props();
 
     const taikoParam = taikoRouteParam();
@@ -57,6 +61,22 @@
 
     function boardUrl(userId: number): string {
         return toUrl(boardShow({ ...taikoParam, user: userId }));
+    }
+
+    function rankingsUrl(order: 'pp' | 'score', page = 1): string {
+        const query = new URLSearchParams();
+
+        if (order === 'score' && inertiaPage.props.by) {
+            query.set('by', 'score');
+        }
+
+        if (page > 1) {
+            query.set('page', String(page));
+        }
+
+        const search = query.toString();
+
+        return inertiaPage.url.split('?')[0] + (search ? `?${search}` : '');
     }
 
     /** Gold / silver / bronze styling for the podium, accent tint elsewhere. */
@@ -78,7 +98,7 @@
 
 {#snippet row(entry: RankingEntry)}
     <div
-        class="grid grid-cols-[3rem_1fr] items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 sm:grid-cols-[3.5rem_1fr_5.5rem_6rem_8rem_repeat(3,4rem)] {entry.rank <=
+        class="grid grid-cols-[3rem_1fr_auto] items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 sm:grid-cols-[3.5rem_1fr_5.5rem_6rem_8rem_repeat(3,4rem)] {entry.rank <=
         3
             ? 'bg-[var(--taiko-accent-soft)]'
             : ''}"
@@ -159,9 +179,11 @@
             {numberFormatter.format(entry.ranked_song_count)}
         </span>
 
-        <!-- Total score -->
-        <span class="hidden text-right font-semibold tabular-nums sm:block">
-            {numberFormatter.format(entry.total_score)}
+        <!-- What the standings go by -->
+        <span class="text-right font-semibold tabular-nums">
+            {by === 'pp'
+                ? `${numberFormatter.format(Math.round(entry.pp ?? 0))} pp`
+                : numberFormatter.format(entry.total_score)}
         </span>
 
         <!-- Crowns -->
@@ -194,7 +216,7 @@
 
 {#snippet pageLink(page: number, label: string)}
     <Link
-        href={`${inertiaPage.url.split('?')[0]}?page=${page}`}
+        href={rankingsUrl(by, page)}
         class="inline-flex h-8 items-center justify-center rounded-md border bg-background px-3 text-sm font-medium hover:bg-accent hover:text-accent-foreground"
     >
         {label}
@@ -226,6 +248,30 @@
         </div>
     </div>
 
+    {#if inertiaPage.props.by}
+        <nav class="flex flex-wrap items-center gap-3" aria-label="Rank by">
+            <div class="inline-flex rounded-md border bg-card p-1">
+                {#each [{ order: 'pp', label: 'Performance' }, { order: 'score', label: 'Total score' }] as const as tab (tab.order)}
+                    <Link
+                        href={rankingsUrl(tab.order)}
+                        aria-current={by === tab.order ? 'page' : undefined}
+                        class="rounded px-3 py-1.5 text-sm font-medium {by ===
+                        tab.order
+                            ? 'bg-primary text-primary-foreground'
+                            : 'text-muted-foreground hover:text-foreground'}"
+                    >
+                        {tab.label}
+                    </Link>
+                {/each}
+            </div>
+            <p class="text-sm text-muted-foreground">
+                {by === 'pp'
+                    ? 'How hard your best plays were and how well you hit them. Your best counts in full, each next one less.'
+                    : 'Your best score on every ranked chart, added up.'}
+            </p>
+        </nav>
+    {/if}
+
     {#if entries.length === 0}
         <div class="rounded-md border p-6 text-sm text-muted-foreground">
             No ranked players yet.
@@ -251,7 +297,9 @@
                 <span>Player</span>
                 <span class="text-right">Precision</span>
                 <span class="text-right">Charts</span>
-                <span class="text-right">Total Score</span>
+                <span class="text-right"
+                    >{by === 'pp' ? 'pp' : 'Total Score'}</span
+                >
                 <span
                     class="flex items-center justify-end gap-1"
                     title="Dondaful"

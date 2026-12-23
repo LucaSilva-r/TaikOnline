@@ -27,9 +27,9 @@ class WaddamburoScoreController extends Controller
         'options', 'seed'];
 
     /**
-     * A chart's leaderboard: each player's best play the server scored (the earlier one on a tie), best first, and the
+     * A chart's leaderboard: each player's best play the server scored (on a tie the one with more drumroll hits, then the earlier), best first, and the
      * asking player's own best with its place when it is further down. Unknown charts have none.
-     * ?shinuchi=1: the 真打 plays' board (they score on their own scale), else the normal one.
+     * 真打 plays are on it too: they score as any other. (Games before 0.40 ask for ?shinuchi=1 and get this board.)
      */
     public function scores(Request $request, string $sha256): JsonResponse
     {
@@ -40,13 +40,12 @@ class WaddamburoScoreController extends Controller
         $baid = $this->baid($request);
         $bests = WdbPlay::query()
             ->fromSub(WdbPlay::query()->select(self::COLUMNS)
-                ->selectRaw('ROW_NUMBER() OVER (PARTITION BY baid ORDER BY score DESC, played_at ASC) AS player_best')
+                ->selectRaw('ROW_NUMBER() OVER (PARTITION BY baid ORDER BY score DESC, rolls DESC, played_at ASC) AS player_best')
                 ->whereIn('wdb_chart_id', $chart->boardIds())
                 ->whereNotNull('rescored_at')
-                ->visibleTo($baid)
-                ->whereRaw('(options & ?) '.($request->boolean('shinuchi') ? '<>' : '=').' 0', [WdbPlay::SHINUCHI]), 'wdb_plays')
+                ->visibleTo($baid), 'wdb_plays')
             ->where('player_best', 1)
-            ->orderByDesc('score')->orderBy('played_at');
+            ->orderByDesc('score')->orderByDesc('rolls')->orderBy('played_at');
         $top = (clone $bests)->limit(self::LIMIT)->with('player.user')->get()->values();
         $rows = $top->map(fn (WdbPlay $play, int $index): array => $this->row($play, $index + 1))->all();
 
@@ -57,7 +56,8 @@ class WaddamburoScoreController extends Controller
                 $mine = $rows[$index];
             } elseif (($own = (clone $bests)->where('baid', $baid)->with('player.user')->first()) !== null) {
                 $better = (clone $bests)->where(fn (Builder $query) => $query->where('score', '>', $own->score)
-                    ->orWhere(fn (Builder $tie) => $tie->where('score', $own->score)->where('played_at', '<', $own->played_at)))->count();
+                    ->orWhere(fn (Builder $tie) => $tie->where('score', $own->score)->where('rolls', '>', $own->rolls))
+                    ->orWhere(fn (Builder $tie) => $tie->where('score', $own->score)->where('rolls', $own->rolls)->where('played_at', '<', $own->played_at)))->count();
                 $mine = $this->row($own, $better + 1);
             }
         }
@@ -73,7 +73,7 @@ class WaddamburoScoreController extends Controller
         abort_if($baid === null, 404);
         $plays = $chart === null ? collect() : WdbPlay::query()->select(self::COLUMNS)
             ->whereIn('wdb_chart_id', $chart->boardIds())->where('baid', $baid)->visibleTo($baid)
-            ->orderByDesc('score')->orderByDesc('played_at')->limit(100)
+            ->orderByDesc('score')->orderByDesc('rolls')->orderByDesc('played_at')->limit(100)
             ->with('player.user')->get();
 
         return response()->json(['scores' => $plays->map(fn (WdbPlay $play): array => $this->row($play, null))->values()->all()]);
