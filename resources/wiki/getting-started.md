@@ -19,7 +19,7 @@ Development and testing focus on **Taiko no Tatsujin Green Ver.** Other Gen3 ver
 
 ## Install and launch on a PC
 
-If you have a downloaded dump instead of an installed game, put Waddamburo in an empty folder and start it: the setup offers **Import a downloaded dump**. Pick the dump (.zip, .7z or .rar) in the file picker, or all of its `DATA*.BIN` update packages at once. Waddamburo takes only Green's files, into a **Green** folder next to it, and uses that folder from then on. Don't extract the dump first.
+If you have a dump of your own copy instead of an installed game, put Waddamburo in an empty folder and start it: the setup offers **Import Your Own Dump**. Pick the dump (.zip, .7z or .rar) in the file picker, or all of its `DATA*.BIN` update packages at once. Waddamburo takes only Green's files, into a **Green** folder next to it, and uses that folder from then on. Don't extract the dump first.
 
 With an installed game:
 

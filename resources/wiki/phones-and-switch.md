@@ -4,7 +4,7 @@ Waddamburo also runs on Android phones and tablets and, as homebrew, on a modded
 
 1. Download **Waddamburo.apk** from [Waddamburo releases](https://github.com/LucaSilva-r/Waddamburo-public/releases) and install it. Your phone may ask you to allow installs from your browser or file manager first.
 2. Start Waddamburo. Without game files it opens the setup, which offers two ways to get them:
-   - **I downloaded it on this phone:** pick your dump (one .zip, .7z or .rar file, usually in Downloads). Don't extract it first: Waddamburo unpacks it and copies only the files the game needs. Keep the game open while it imports; a big dump takes 10 to 30 minutes. You can delete the download afterwards.
+   - **My Dump Is on This Phone:** pick the dump of your own copy (one .zip, .7z or .rar file). Don't extract it first: Waddamburo unpacks it and copies only the files the game needs. Keep the game open while it imports; a big dump takes 10 to 30 minutes. Your dump is not changed.
    - **Connect to a PC:** receive the game files from Waddamburo on your PC (see [Sync songs from your PC](#sync-songs-from-your-pc)).
 3. The game starts by itself when the files are in place.
 
