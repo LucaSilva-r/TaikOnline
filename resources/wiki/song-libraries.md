@@ -104,6 +104,8 @@ Use your own legitimately obtained files. Select another Gen3 release's game dat
 
 Select a Nijiiro installation. It gets its own **Nijiiro** library; several installations merge into it, the newest version of a song first.
 
+Waddamburo supports Nijiiro **up to version 39**. Newer versions, including the one in arcades, are not supported and will not be. An installation with newer songs added to it is refused too.
+
 Nijiiro music needs **vgmstream-cli**, obtained separately from its [official releases](https://github.com/vgmstream/vgmstream/releases). Put it beside Waddamburo, in USRDIR, or in a **vgmstream** subfolder of either; a vgmstream-cli on your PATH works too. A song is decoded the first time it plays and kept in compressed form in the cache afterwards, so later plays start quickly.
 
 Installations with encrypted data also need their decryption keys in **USRDIR/waddamburo/config.cfg**: set `nijiiro_datatable_key` and `nijiiro_fumen_key`, then add the installation again. Without them, or without vgmstream-cli, the installation is left out and its row says why.
