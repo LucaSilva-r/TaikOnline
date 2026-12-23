@@ -53,10 +53,11 @@ research captures, account credentials, and private paths out of published media
 
 ### Operations
 - [Game data import](operations/game-data-import.md) — importing songs and dan
-  courses from arcade dumps, including the Sail filesystem caveat.
-- [Costume asset extraction](operations/costume-asset-extraction.md) — the offline
-  pipeline that turns arcade dumps into the costume picker's per-version
-  spritesheets: nutdata formats (NUT/NDP/DDP), the NUD 3D format, where each
+  courses from your own game files, where the committed data comes from, and the
+  Sail filesystem caveat.
+- [Costume asset extraction](operations/costume-asset-extraction.md) — historical: the offline
+  pipeline behind the costume picker's old spritesheets, which the site no longer
+  hosts: nutdata formats (NUT/NDP/DDP), the NUD 3D format, where each
   costume part lives, and the extract → pack scripts.
 
 ## Conventions

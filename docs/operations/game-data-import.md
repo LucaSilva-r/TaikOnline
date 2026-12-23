@@ -19,6 +19,18 @@ copies the correct XML out of the dump into `storage/app/game-data/<version>/` b
 importing; without it, the command reads whatever is already staged there.
 Re-importing a version is destructive for that version (delete and rebuild).
 
+## Where the committed data comes from
+
+The game's own files are never committed. What is committed is facts, as JSON in
+`database/data`:
+
+| data | source |
+|------|--------|
+| `dan/katsudon.json` … `dan/green.json` | each version's `musicmedleyinfo.xml`, rewritten by `app:import-waddamburo-dan {series} {file}` |
+| `dan/nijiiro-2020.json` … `dan/nijiiro-2026.json` | [taiko.wiki](https://taiko.wiki)'s dan lists, with the game's song ids |
+| `costume-names.json` | Nijiiro's word list, by `scripts/donchan/costume_names.py` |
+| `costume-names.en.json` | our own English names |
+
 ## Dump layout
 
 Dumps nest a serial-id folder between the colour folder and `USRDIR`:

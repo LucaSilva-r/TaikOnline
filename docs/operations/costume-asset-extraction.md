@@ -1,5 +1,9 @@
 # Costume Asset Extraction
 
+> **Historical.** Since 2026-12-19 the site hosts no game art: `public/costumes/` is
+> gone and the picker lists costumes by name (see [cosmetics](../features/cosmetics.md)).
+> This page is kept for the file formats. Do not commit anything the pipeline produces.
+
 How the costume picker's icons are produced from arcade dumps: the nutdata file
 formats, where each costume part lives, how the per-version catalogs are
 extracted, and how they are packed into the spritesheets the web app serves.
@@ -9,8 +13,8 @@ re-extract, add a slot). The runtime side — how the picker stores and sends th
 chosen costume — is in [cosmetics](../features/cosmetics.md).
 
 > **Scope.** Everything here operates on a PS3/RPCS3 arcade dump. None of it runs
-> in the Laravel app at request time; it is an offline asset pipeline whose only
-> output committed to this repo is `public/costumes/<version>/`.
+> in the Laravel app at request time; it was an offline asset pipeline; nothing it
+> produced is in this repo any more.
 
 ---
 
@@ -359,5 +363,4 @@ model you pair its material texture hashes with the model's `.nut`.
 2. `python3 extract_costumes.py` (in the dump root) → refresh `costumes_out/`.
 3. `python3 scripts/build_all_costumes.py` (in TaikOnline) → refresh
    `public/costumes/<version>/`.
-4. Commit `public/costumes/`. No app code change needed — the picker is
-   version-generic and reads `sheet.json`.
+4. Keep the output local: it is game art and is not committed.

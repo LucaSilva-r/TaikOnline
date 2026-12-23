@@ -65,10 +65,10 @@ sent as `ary_costumedata`). Presets are **online-owned**: the play result only
 uploads the equipped/played costume, never preset edits, so the server is the
 source of truth for the three sets.
 
-**Icons** come from the prebuilt per-version spritesheet served by
-`CostumeController::spritesheet()`; see
-[costume asset extraction](../operations/costume-asset-extraction.md) for how the
-sheets are produced. The picker hides slots a version has no icons for.
+**Names, no icons.** The site hosts no game art: costumes are picked by name.
+`database/data/costume-ids.json` lists the ids each version has, `costume-names.json`
+their Japanese names and `costume-names.en.json` our English ones. See
+[where the data comes from](../operations/game-data-import.md#where-the-committed-data-comes-from).
 
 ## Last-used tone and options
 
