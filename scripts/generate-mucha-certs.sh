@@ -1,24 +1,13 @@
 #!/usr/bin/env bash
-# Generate self-signed CA + leaf cert pairs that match the slots embedded in
-# Taiko Green EBOOT.elf (.data section). Once these CAs are baked into a
-# patched EBOOT via scripts/patch_eboot_usb_probe.py from the namco357-dongle
-# repo, the legacy-tls-proxy can present the matching leaf certs and the
-# cabinet will trust the handshake without needing Sega's real keys.
+# Generate TaikOnline's own self-signed CA + leaf certificates for the host names a
+# cabinet connects to, so legacy-tls-proxy can answer for them now that the official
+# service is gone. Every key is made here: none of the original certificates or keys
+# is used or included.
 #
-# Slots (see namco357-dongle/docs/mucha_update_path.md §6g.0):
-#   mucha       0x010f2298  CA   1656 bytes max  (NAMCO BANDAI Mucha root)
-#               0x010f1e70  leaf 1064 bytes max  (*.mucha-prd.nbgi-amnet.jp)
-#   vsapi       0x010f2910  CA   1280 bytes max  (vsapi.taiko-p.jp)
-#               0x010f2910  leaf reuses self-signed CA
-#   donder     0x010f2e10  CA   ~?    bytes max (vsapi.donderhiroba.jp)
-#               (legacy chain, kept for completeness)
-#
-# RSA-2048 leaf+CA. The SPRX-side mbedTLS client (M3+) does its own TLS
-# with verify_mode = NONE, so the EBOOT-embedded CA slot is no longer the
-# trust anchor and slot-size limits no longer apply. If you ever go back
-# to patching EBOOT.elf with these CAs via patch_eboot_usb_probe.py,
-# either drop back to 1024-bit or confirm the slot reservation absorbs
-# the larger PEM first.
+#   donderhiroba  donderhiroba.jp
+#   mucha         *.mucha-prd.nbgi-amnet.jp
+#   vsapi         vsapi.taiko-p.jp
+#   donder        vsapi.donderhiroba.jp (optional)
 
 set -euo pipefail
 
@@ -120,32 +109,25 @@ EOF
     echo "[ok]   ${name}: ca=${ca_size}b leaf=${leaf_size}b -> ${dir}"
 }
 
-# donderhiroba.jp: replaces slot 0x010f1a18. The original self-signed CA
-# expired in 2021, so cabinets booting today already had to skip validation.
-# Replacing it lets the network-authentication enforcement be left on.
+# donderhiroba.jp
 generate_pair "donderhiroba" \
     "/C=JP/ST=Tokyo/L=Shinagawa/O=TaikOnline/CN=donderhiroba.jp" \
     "/C=JP/ST=Tokyo/O=TaikOnline/CN=donderhiroba.jp" \
     "DNS:donderhiroba.jp,DNS:*.donderhiroba.jp"
 
-# Mucha: CA replaces 0x010f2298 (1656 bytes max), leaf replaces 0x010f1e70
-# (1064 bytes max). DNS SANs match the cabinet's hardcoded hostname plus the
-# wildcard the original cert used.
+# Mucha: the wildcard covers every host name the cabinet asks for.
 generate_pair "mucha" \
     "/C=JP/ST=Tokyo/L=Shinagawa-ku/O=TaikOnline/CN=dhcp01.prv.mucha-prd.nbgi-amnet.jp" \
     "/C=JP/CN=*.mucha-prd.nbgi-amnet.jp" \
     "DNS:*.mucha-prd.nbgi-amnet.jp"
 
-# vsapi.taiko-p.jp: replaces slot 0x010f2910 (1280 bytes max). Original is a
-# self-signed CA with the leaf == CA, but to keep the proxy uniform we still
-# emit a separate leaf signed by the CA.
+# vsapi.taiko-p.jp: a separate leaf signed by the CA, as for the others.
 generate_pair "vsapi" \
     "/C=JP/ST=Kanagawa/L=Kawasaki/O=TaikOnline/CN=vsapi.taiko-p.jp" \
     "/C=JP/ST=Kanagawa/O=TaikOnline/CN=vsapi.taiko-p.jp" \
     "DNS:vsapi.taiko-p.jp"
 
-# vsapi.donderhiroba.jp: replaces slot 0x010f2e10. Optional, useful only if
-# the donderhiroba network path is exercised.
+# vsapi.donderhiroba.jp: optional, only for the donderhiroba network path.
 generate_pair "donder" \
     "/C=JP/ST=Tokyo/L=Shinagawa/O=TaikOnline/CN=vsapi.donderhiroba.jp" \
     "/C=JP/ST=Tokyo/O=TaikOnline/CN=vsapi.donderhiroba.jp" \
@@ -153,9 +135,6 @@ generate_pair "donder" \
 
 echo
 echo "Done. Next steps:"
-echo "  1. Patch EBOOT.elf in the namco357-dongle repo:"
-echo "       scripts/patch_eboot_usb_probe.py EBOOT.elf EBOOT.muchaca.elf \\"
-echo "         --replace-mucha-ca ${OUT_DIR}/mucha/ca.pem"
-echo "  2. Restart legacy-tls-proxy (compose) so it loads the new chain files."
-echo "  3. Add a DNS override so v402-front.mucha-prd.nbgi-amnet.jp resolves"
+echo "  1. Restart legacy-tls-proxy (compose) so it loads the new chain files."
+echo "  2. Add a DNS override so v402-front.mucha-prd.nbgi-amnet.jp resolves"
 echo "     to the host running the proxy."
