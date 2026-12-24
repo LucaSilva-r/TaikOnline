@@ -321,6 +321,25 @@ it('files a song under another title when all its notes are the same', function 
     expect(WdbCommunitySong::query()->pluck('song_key', 'title')->all())->toEqual(['Same' => 'romaji', 'Near' => null]);
 });
 
+it('files a song under the one whose very notes it has, and a folder\'s files under one song', function (): void {
+    [$a, $b, $c, $d] = array_map(fn (string $hits): string => str_repeat($hits, 15), ['1212', '1122', '1222', '2221']);
+    community_official('gamesong', 'Game song', 60)->update(['note_pattern' => md5(strtr($a, '12', "\x01\x02"))]);
+    community_official('short', 'Short', 4, 'e')->update(['note_pattern' => md5("\x01\x02\x01\x02")]);
+    foreach (['Pop/Song/New.tja' => "Other title|0|{$a}", 'Pop/Song/Old.tja' => "Other title -Old-|0|{$b}22", 'Pop/Song/Two.tja' => "【双打】 Other title|9|{$c}",
+        'Pop/Own/New.tja' => "Own|0|{$c}", 'Pop/Own/Old.tja' => "Own -Old-|0|{$d}", 'Pop/Tiny/Tiny.tja' => 'Tiny|0|1212', 'Pop/Loose.tja' => "Loose|0|{$d}1"] as $path => $file) {
+        community_commit($path, $file);
+    }
+    community_sync();
+
+    $filed = fn (string $path): WdbSong => WdbCommunitySlot::query()->whereRelation('song', 'path', $path)->sole()->chart->songs()->sole();
+    expect($filed('Pop/Song/New.tja')->song_key)->toBe('gamesong')->and($filed('Pop/Song/Old.tja')->song_key)->toBe('gamesong')
+        ->and(WdbCommunitySlot::query()->whereNotNull('refused_note_count')->exists())->toBeFalse()
+        ->and($filed('Pop/Own/New.tja')->id)->toBe($filed('Pop/Own/Old.tja')->id)
+        ->and($filed('Pop/Own/New.tja')->title)->toBe('Own')
+        ->and(WdbCommunitySong::query()->whereNull('song_key')->orderBy('path')->pluck('path')->all())
+        ->toBe(['Pop/Loose.tja', 'Pop/Own/New.tja', 'Pop/Own/Old.tja', 'Pop/Song/Two.tja', 'Pop/Tiny/Tiny.tja']);
+});
+
 it('plays a dan course with community charts that have the notes it asks for', function (): void {
     community_commit('Song.tja', 'Song|0|1212');
     community_sync();

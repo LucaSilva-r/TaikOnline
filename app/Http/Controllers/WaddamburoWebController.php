@@ -628,10 +628,9 @@ class WaddamburoWebController extends Controller
     /** @param  QueryBuilder  $visible  the chart ids the viewer may see (WdbChart::visibleTo) */
     private function playerBests(Player $player, QueryBuilder $visible): array
     {
-        $rows = WaddamburoRankAggregateService::bests(fn (QueryBuilder $query) => $query
+        $rows = WaddamburoRankAggregateService::countedOnce(WaddamburoRankAggregateService::bests(fn (QueryBuilder $query) => $query
             ->where('wdb_plays.baid', $player->baid)
-            ->whereIn('wdb_plays.wdb_chart_id', $visible), viewerBaid: $this->viewerBaid())
-            ->orderByDesc('best_pp')->orderByDesc('best_rank')->limit(10)->get();
+            ->whereIn('wdb_plays.wdb_chart_id', $visible), viewerBaid: $this->viewerBaid())->get())->take(10);
         $charts = WdbChart::query()->whereIn('id', $rows->pluck('wdb_chart_id'))->get()->keyBy('id');
 
         return $rows->map(function ($row) use ($charts): array {

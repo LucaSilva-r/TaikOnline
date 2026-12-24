@@ -108,6 +108,9 @@ it('ranks players by their best plays\' pp, the same chart of several games once
         ->where('entries.1.pp', 264.91));
     $this->get('/waddamburo/rankings?by=score')->assertInertia(fn (Assert $page) => $page->where('by', 'score')
         ->where('entries.0.user_id', $busy->user_id));
+    // The board lists what counts: Hard once.
+    $this->actingAs($skilled->user)->get("/waddamburo/users/{$skilled->user_id}/board")->assertInertia(fn (Assert $page) => $page
+        ->where('bestPerformances', fn ($bests): bool => collect($bests)->pluck('pp')->all() == [300, 100, 0]));
 });
 
 it('pages the rankings by 100 and always shows the viewer their own row', function (): void {

@@ -95,7 +95,7 @@ class WaddamburoRankAggregateService
 
     /**
      * One player's pp and precision, both osu!'s way: their best play in full and each next one for less, so harder and
-     * better plays raise the pp and more of the same barely does, and easy charts and retries hardly touch the precision. The same notes, or a song's same difficulty, count once whatever game they are from.
+     * better plays raise the pp and more of the same barely does, and easy charts and retries hardly touch the precision.
      *
      * @param  Collection<int, object>  $bests  bests() rows of one player
      * @param  Collection<int, object>  $plays  the play worth the most on each board, by its chart id
@@ -103,27 +103,42 @@ class WaddamburoRankAggregateService
      */
     private static function weighted(Collection $bests, Collection $plays): array
     {
+        $total = $precision = $weights = 0.0;
+        $weight = 1.0;
+        foreach (self::countedOnce($bests) as $best) {
+            $play = $plays[$best->wdb_chart_id];
+            $total += $best->best_pp * $weight;
+            $precision += PlayerRankAggregateService::precision((int) $play->great, (int) $play->good, (int) $play->miss) * $weight;
+            $weights += $weight;
+            $weight *= self::PP_DECAY;
+        }
+
+        return [round($total, 2), $weights > 0 ? round($precision / $weights, 2) : 0.0];
+    }
+
+    /**
+     * One player's bests, the most pp first, with only the best one of the same notes, or of a song's same difficulty,
+     * whatever game they are from.
+     *
+     * @param  Collection<int, object>  $bests  bests() rows of one player
+     * @return Collection<int, object>
+     */
+    public static function countedOnce(Collection $bests): Collection
+    {
         $ids = $bests->pluck('wdb_chart_id');
         $charts = DB::table('wdb_charts')->whereIn('id', $ids)->get(['id', 'course', 'note_pattern'])->keyBy('id');
         $songs = DB::table('wdb_chart_song')->whereIn('wdb_chart_id', $ids)->distinct()->get(['wdb_chart_id', 'wdb_song_id'])->groupBy('wdb_chart_id');
         $seen = [];
-        $total = $precision = $weights = 0.0;
-        $weight = 1.0;
-        foreach ($bests->sortBy([['best_pp', 'desc'], ['best_score', 'desc']]) as $best) {
+
+        return $bests->sortBy([['best_pp', 'desc'], ['best_rank', 'desc']])->filter(function (object $best) use ($charts, $songs, &$seen): bool {
             $chart = $charts[$best->wdb_chart_id];
             $same = $songs->get($best->wdb_chart_id, collect())->map(fn (object $link): string => $link->wdb_song_id.':'.$chart->course)
                 ->push($chart->note_pattern ?? 'chart:'.$chart->id)->flip()->all();
-            if (array_intersect_key($same, $seen) === []) {
-                $play = $plays[$best->wdb_chart_id];
-                $total += $best->best_pp * $weight;
-                $precision += PlayerRankAggregateService::precision((int) $play->great, (int) $play->good, (int) $play->miss) * $weight;
-                $weights += $weight;
-                $weight *= self::PP_DECAY;
-            }
+            $isFirst = array_intersect_key($same, $seen) === [];
             $seen += $same;
-        }
 
-        return [round($total, 2), $weights > 0 ? round($precision / $weights, 2) : 0.0];
+            return $isFirst;
+        })->values();
     }
 
     /**

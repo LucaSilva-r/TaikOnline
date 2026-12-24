@@ -18,7 +18,7 @@ use RuntimeException;
  * commit by commit, without its audio: each file is a song and each of its difficulties a slot, whose board every version of the chart shares, so an
  * edit or a rename never splits scores. Notes and hashes come from the game's own reader (the scorer binary's --read-tja).
  * Songs are matched to the game's songs by title and note counts, with the taiko-song-database for the ones no
- * imported game has.
+ * imported game has, then by their notes. The files of one folder (genre/song/file) are one song in several versions.
  */
 class WaddamburoCommunity
 {
@@ -31,6 +31,9 @@ class WaddamburoCommunity
     private const MOST_REMOVED = 0.05;
 
     private const FILES_PER_RUN = 200;
+
+    /** The fewest notes whose sequence tells a song: every short beginner chart has another's. */
+    private const TELLING_NOTES = 50;
 
     private const COURSES = ['easy' => 0, 'normal' => 1, 'hard' => 2, 'oni' => 3, 'ura' => 4];
 
@@ -388,9 +391,18 @@ class WaddamburoCommunity
         $this->countOfficialNotes();
         $this->restoreRefused($only);
         $byTitle = $this->gameSongs(refresh: $only === null);
-        $songs = WdbCommunitySong::query()->with('slots.chart:id,note_count')->when($only !== null, fn ($query) => $query->whereKey($only->id))->get();
+        $songs = WdbCommunitySong::query()->with('slots.chart:id,note_count,note_pattern')->when($only !== null, fn ($query) => $query->whereKey($only->id))->get();
         foreach ($songs->where('linked_by_hand', false) as $song) {
             $song->song_key = $this->match($song, $byTitle);
+        }
+        // A file none of the game's songs matches is the song the others of its folder are, when they agree.
+        $folders = $songs->whereNotNull('song_key')->groupBy(fn (WdbCommunitySong $song): string => self::folder($song) ?? '')
+            ->map(fn (Collection $files): Collection => $files->pluck('song_key')->unique());
+        foreach ($songs->where('linked_by_hand', false) as $song) {
+            $keys = $song->song_key === null && ($folder = self::folder($song)) !== null ? $folders->get($folder) : null;
+            if ($keys?->count() === 1) {
+                $song->song_key = $keys->first();
+            }
             if ($song->isDirty('song_key')) {
                 $song->save();
             }
@@ -452,7 +464,7 @@ class WaddamburoCommunity
         $charts = DB::table('wdb_charts')->join('wdb_community_slots', fn ($join) => $join->on('wdb_community_slots.id', '=', 'wdb_charts.community_slot_id')
             ->orOn('wdb_community_slots.wdb_chart_id', '=', 'wdb_charts.id'))
             ->whereIn('wdb_community_slots.wdb_community_song_id', $songs->pluck('id'))->where('wdb_charts.is_stock', false)->whereNotNull('wdb_charts.note_count')
-            ->get(['wdb_charts.id', 'wdb_charts.note_count', 'wdb_community_slots.wdb_community_song_id', 'wdb_community_slots.course', 'wdb_community_slots.wdb_chart_id AS current'])->groupBy('wdb_community_song_id');
+            ->get(['wdb_charts.id', 'wdb_charts.note_count', 'wdb_community_slots.wdb_community_song_id', 'wdb_community_slots.course'])->groupBy('wdb_community_song_id');
         $files = WdbCommunitySong::query()->whereNull('removed_at')->whereIn('song_key', $songs->pluck('song_key')->filter()->unique())
             ->groupBy('song_key')->selectRaw('song_key, COUNT(*) AS files')->pluck('files', 'song_key');
         $right = [];
@@ -460,11 +472,12 @@ class WaddamburoCommunity
         foreach ($songs as $song) {
             $known = $song->song_key === null ? [] : [...$this->titled($song, $byTitle), ...$byKey[$song->song_key] ?? [], ...$dan[$song->song_key] ?? []];
             $several = $song->removed_at === null && ($files[$song->song_key] ?? 0) > 1;
+            $current = self::counts($song);
             foreach ($charts->get($song->id, []) as $chart) {
                 $counts = array_merge(...array_map(fn (array $candidate): array => $candidate['counts'][(int) $chart->course] ?? [], $known));
                 // A song with several files has a chart of another of the game's generations in each, whose counts may not
-                // be known: their charts of today stay.
-                $today = $several && (int) $chart->current === (int) $chart->id;
+                // be known: their charts of today stay, with the older ones of as many notes.
+                $today = $several && ($current[(int) $chart->course] ?? null) === (int) $chart->note_count;
                 if ($today || $counts === [] || in_array((int) $chart->note_count, $counts, true)) {
                     // Right for one of the files sharing it is enough.
                     $right[$chart->id] = true;
@@ -502,7 +515,10 @@ class WaddamburoCommunity
     /** Files the charts of one community song, or of all, under the songs they are linked to. */
     private function file(?WdbCommunitySong $only = null): void
     {
-        $songs = WdbCommunitySong::query()->with('slots')->when($only !== null, fn ($query) => $query->whereKey($only->id))->get();
+        // The first file of a folder last: a song several of them share is titled as it is.
+        $songs = WdbCommunitySong::query()->with('slots.chart:id,note_count')->when($only !== null, fn ($query) => $query->whereKey($only->id))->orderByDesc('id')->get();
+        $own = $songs->whereNull('song_key')->where('linked_by_hand', false)->groupBy(fn (WdbCommunitySong $song): string => self::folder($song) ?? "\0{$song->id}")
+            ->flatMap(fn (Collection $files): array => $files->map(fn (WdbCommunitySong $song): array => [$song->id, $files->min('id')])->all())->pluck(1, 0);
         $charts = DB::table('wdb_charts')->join('wdb_community_slots', 'wdb_community_slots.id', '=', 'wdb_charts.community_slot_id')
             ->whereIn('wdb_community_slots.wdb_community_song_id', $songs->pluck('id'))
             ->get(['wdb_charts.id', 'wdb_community_slots.wdb_community_song_id'])->groupBy('wdb_community_song_id');
@@ -513,7 +529,7 @@ class WaddamburoCommunity
             foreach ($ids as $id) {
                 $rows[] = [
                     'wdb_chart_id' => $id, 'source' => 'Community', 'family' => $song->song_key === null ? 'Community' : 'Namco',
-                    'song_key' => $song->song_key ?? (string) $song->id, ...$song->only(['title', 'subtitle', 'title_en', 'subtitle_en']),
+                    'song_key' => $song->song_key ?? (string) ($own[$song->id] ?? $song->id), ...$song->only(['title', 'subtitle', 'title_en', 'subtitle_en']),
                 ];
             }
         }
@@ -544,23 +560,26 @@ class WaddamburoCommunity
 
     /**
      * The game's songs by plain title: the imported ones, then the song database's others ("taikowiki-<number>", as the
-     * dan courses name songs no import has). Each: its key and note counts by course.
+     * dan courses name songs no import has). Each: its key and note counts by course, and the
+     * imported ones' note patterns (see WdbChart::judgedNotes).
      *
-     * @return array<string, list<array{key: string, counts: array<int, list<int>>}>>
+     * @return array<string, list<array{key: string, counts: array<int, list<int>>, patterns: list<string>}>>
      */
     private function gameSongs(bool $refresh): array
     {
         $byTitle = [];
         $counts = DB::table('wdb_chart_song')->join('wdb_charts', 'wdb_charts.id', '=', 'wdb_chart_song.wdb_chart_id')
             ->where('wdb_charts.is_stock', true)->whereNotNull('wdb_charts.note_count')->distinct()
-            ->get(['wdb_song_id', 'course', 'note_count'])->groupBy('wdb_song_id');
+            ->get(['wdb_song_id', 'course', 'note_count', 'note_pattern'])->groupBy('wdb_song_id');
         $official = DB::table('wdb_songs')->where('family', 'Namco')
             ->whereExists(fn ($query) => $query->from('wdb_chart_song')->join('wdb_charts', 'wdb_charts.id', '=', 'wdb_chart_song.wdb_chart_id')
                 ->whereColumn('wdb_chart_song.wdb_song_id', 'wdb_songs.id')->where('wdb_charts.is_stock', true))
             ->orderBy('id')->get(['id', 'song_key', 'title']);
         foreach ($official as $song) {
+            $charts = $counts->get($song->id, collect());
             $byTitle[self::plain($song->title)][] = ['key' => $song->song_key,
-                'counts' => $counts->get($song->id, collect())->groupBy('course')->map(fn (Collection $rows): array => $rows->pluck('note_count')->map(intval(...))->all())->all()];
+                'counts' => $charts->groupBy('course')->map(fn (Collection $rows): array => $rows->pluck('note_count')->map(intval(...))->unique()->values()->all())->all(),
+                'patterns' => $charts->pluck('note_pattern')->filter()->unique()->values()->all()];
         }
         foreach ($this->songDatabase($refresh) as $song) {
             $byCourse = [];
@@ -569,7 +588,7 @@ class WaddamburoCommunity
                     $byCourse[$course] = [(int) $song['courses'][$name]['maxCombo']];
                 }
             }
-            $byTitle[self::plain($song['title'])][] = ['key' => 'taikowiki-'.$song['songNo'], 'counts' => $byCourse];
+            $byTitle[self::plain($song['title'])][] = ['key' => 'taikowiki-'.$song['songNo'], 'counts' => $byCourse, 'patterns' => []];
         }
         unset($byTitle['']);
 
@@ -598,8 +617,8 @@ class WaddamburoCommunity
     /**
      * The game's song of the same title with the most difficulties of the same note count: at least one, since different
      * songs share titles. An imported one first; failing that, whatever its title (imports have romanized ones, community its
-     * "-New Audio-"), the only imported song with the same notes in every shared difficulty, at least four; then the song
-     * database's.
+     * "-New Audio-"), the only imported song with the same note counts in every shared difficulty, at least four; then the song
+     * database's; then the imported song with the most difficulties of the very same notes.
      */
     private function match(WdbCommunitySong $song, array $byTitle): ?string
     {
@@ -609,17 +628,25 @@ class WaddamburoCommunity
         if (($match = collect($titled)->first($imported)) !== null) {
             return $match['key'];
         }
-        $twins = [];
-        foreach (count($counts) < 4 ? [] : $byTitle as $candidates) {
+        $patterns = $song->slots->pluck('chart')->where('note_count', '>=', self::TELLING_NOTES)->pluck('note_pattern')->filter()->unique()->all();
+        $twins = $alike = [];
+        foreach ($byTitle as $candidates) {
             foreach ($candidates as $candidate) {
+                $alike[$candidate['key']] = count(array_intersect($patterns, $candidate['patterns']));
                 $shared = count(array_intersect_key($candidate['counts'], $counts));
-                if ($shared >= 4 && $imported($candidate) && self::same($counts, $candidate) === $shared) {
+                if (count($counts) >= 4 && $shared >= 4 && $imported($candidate) && self::same($counts, $candidate) === $shared) {
                     $twins[$candidate['key']] = true;
                 }
             }
         }
 
-        return count($twins) === 1 ? (string) array_key_first($twins) : ($titled[0]['key'] ?? null);
+        if (count($twins) === 1) {
+            return (string) array_key_first($twins);
+        }
+        $alike = array_filter($alike);
+        arsort($alike);
+
+        return $titled[0]['key'] ?? ($alike === [] ? null : (string) array_key_first($alike));
     }
 
     /** @return list<array{key: string, counts: array<int, list<int>>}> the game's songs of its title sharing a note count, the most alike first */
@@ -631,6 +658,18 @@ class WaddamburoCommunity
             ->flatMap(fn (string $title): array => $byTitle[$title] ?? [])
             ->filter(fn (array $candidate): bool => self::same($counts, $candidate) > 0)
             ->sortByDesc(fn (array $candidate): int => self::same($counts, $candidate))->values()->all();
+    }
+
+    /**
+     * The folder whose files chart one song, a file's own: genre/song/file. Null for one that is on its own there: removed,
+     * a chart for two players (【双打】, which the game has as another song), or too short to tell.
+     */
+    private static function folder(WdbCommunitySong $song): ?string
+    {
+        $alone = $song->removed_at !== null || substr_count((string) $song->path, '/') < 2
+            || str_contains((string) $song->title, '双打') || max([0, ...self::counts($song)]) < self::TELLING_NOTES;
+
+        return $alone ? null : dirname($song->path);
     }
 
     /** @return array<int, int> its current charts' note counts by course */
