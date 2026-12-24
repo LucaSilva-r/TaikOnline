@@ -29,6 +29,7 @@
         ends_at: string | null;
         created_at: string | null;
         active: boolean;
+        banner: boolean;
     };
     let { notices, severities }: { notices: Notice[]; severities: string[] } =
         $props();
@@ -56,7 +57,9 @@
         <p class="text-sm text-muted-foreground">
             A notice reaches every running Waddamburo at once (a toast, then the
             F8 sidebar) and shows to the ones that start later until it ends.
-            Ending or deleting it takes it off every client.
+            Ending or deleting it takes it off every client. A banner scrolls
+            along the bottom of the game's attract screens instead, for as long
+            as it runs; a new banner replaces the last.
         </p>
     </div>
 
@@ -105,6 +108,10 @@
                     />
                     <InputError message={errors.minutes} />
                 </div>
+                <Label class="flex h-9 items-center gap-2">
+                    <input type="checkbox" name="banner" value="1" />
+                    Attract banner (up to 120 characters)
+                </Label>
                 <Button type="submit" disabled={processing}
                     >Send to every client</Button
                 >
@@ -136,9 +143,12 @@
                         <td class="px-3 py-2">
                             <Badge
                                 variant="secondary"
-                                class="border-0 {severityClass[
-                                    notice.severity
-                                ] ?? ''}">{notice.severity}</Badge
+                                class="border-0 {notice.banner
+                                    ? ''
+                                    : (severityClass[notice.severity] ?? '')}"
+                                >{notice.banner
+                                    ? 'banner'
+                                    : notice.severity}</Badge
                             >
                         </td>
                         <td class="px-3 py-2 whitespace-nowrap"

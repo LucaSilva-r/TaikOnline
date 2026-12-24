@@ -20,6 +20,7 @@ class WaddamburoNoticeController extends Controller
         return Inertia::render('admin/WaddamburoNotices', [
             'notices' => WdbNotice::query()->latest('id')->limit(50)->get()->map(fn (WdbNotice $notice): array => [
                 ...$notice->toClient(),
+                'banner' => $notice->banner,
                 'active' => $notice->ends_at === null || $notice->ends_at->isFuture(),
             ])->all(),
             'severities' => WdbNotice::SEVERITIES,
@@ -29,13 +30,21 @@ class WaddamburoNoticeController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'message' => ['required', 'string', 'max:1000'],
+            // A longer banner does not fit the game's bar.
+            'message' => ['required', 'string', $request->boolean('banner') ? 'max:120' : 'max:1000'],
             'severity' => ['required', Rule::in(WdbNotice::SEVERITIES)],
             'minutes' => ['nullable', 'integer', 'min:1', 'max:525600'],
+            'banner' => ['boolean'],
         ]);
+        $banner = $request->boolean('banner');
+        if ($banner) {
+            // One banner at a time: the new one takes over.
+            WdbNotice::query()->active()->where('banner', true)->update(['ends_at' => now()]);
+        }
         $notice = WdbNotice::query()->create([
             'message' => $validated['message'],
             'severity' => $validated['severity'],
+            'banner' => $banner,
             'ends_at' => isset($validated['minutes']) ? now()->addMinutes((int) $validated['minutes']) : null,
             'created_by' => $request->user()->id,
         ]);

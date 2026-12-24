@@ -124,3 +124,28 @@ it('shows the system notices running now on every website page, to visitors too'
         ->where('systemNotices.active.0.id', (string) $running->id)
         ->where('systemNotices.active.0.message', 'Scheduled maintenance at 22:00'));
 })->with(['/waddamburo/songs', '/green/rankings']);
+
+it('runs one banner on the clients\' attract screens, apart from the notices', function (): void {
+    Event::fake([WdbNoticePosted::class, WdbNoticeEnded::class]);
+    $admin = User::factory()->admin()->create();
+    $this->getJson('/api/wdb/notices')->assertOk()->assertJsonPath('banner', null);
+
+    foreach (['Welcome!', 'Winter event on now'] as $message) {
+        $this->actingAs($admin)->post('/waddamburo/admin/waddamburo-notices', [
+            'message' => $message, 'severity' => 'info', 'banner' => '1',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+    }
+
+    // The new one took over; neither shows as a notice, in the game or on the site.
+    $this->getJson('/api/wdb/notices')->assertJsonCount(0, 'notices')->assertJsonPath('banner.message', 'Winter event on now');
+    $this->get('/waddamburo/songs')->assertInertia(fn (Assert $page) => $page->has('systemNotices.active', 0));
+    Event::assertDispatched(WdbNoticePosted::class, fn (WdbNoticePosted $event): bool => $event->broadcastAs() === 'banner');
+
+    $this->actingAs($admin)->post('/waddamburo/admin/waddamburo-notices', [
+        'message' => str_repeat('a', 121), 'severity' => 'info', 'banner' => '1',
+    ])->assertSessionHasErrors('message');
+
+    $banner = WdbNotice::currentBanner();
+    $this->actingAs($admin)->patch("/waddamburo/admin/waddamburo-notices/{$banner->id}/end")->assertRedirect();
+    $this->getJson('/api/wdb/notices')->assertJsonPath('banner', null);
+});

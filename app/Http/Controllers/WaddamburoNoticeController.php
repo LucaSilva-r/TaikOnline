@@ -27,11 +27,12 @@ class WaddamburoNoticeController extends Controller
         ]);
     }
 
-    /** The system notices showing now. */
+    /** The system notices showing now, and the attract screens' banner. */
     public function notices(): JsonResponse
     {
         return response()->json([
-            'notices' => WdbNotice::query()->active()->latest('id')->limit(20)->get()->map->toClient()->all(),
+            'notices' => WdbNotice::query()->active()->where('banner', false)->latest('id')->limit(20)->get()->map->toClient()->all(),
+            'banner' => WdbNotice::currentBanner()?->toClient(),
         ]);
     }
 

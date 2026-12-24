@@ -7,7 +7,7 @@ use Illuminate\Broadcasting\Channel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 
-/** A system notice reaching every connected Waddamburo client at once (public channel wdb.notices). */
+/** A system notice or banner reaching every connected Waddamburo client at once (public channel wdb.notices). */
 class WdbNoticePosted implements ShouldBroadcastNow
 {
     use Dispatchable;
@@ -21,7 +21,7 @@ class WdbNoticePosted implements ShouldBroadcastNow
 
     public function broadcastAs(): string
     {
-        return 'notice';
+        return $this->notice->banner ? 'banner' : 'notice';
     }
 
     public function broadcastWith(): array
