@@ -388,25 +388,28 @@ class WaddamburoCommunity
      */
     public function link(?WdbCommunitySong $only = null): array
     {
-        $this->countOfficialNotes();
+        $this->countGameNotes();
         $this->restoreRefused($only);
         $byTitle = $this->gameSongs(refresh: $only === null);
         $songs = WdbCommunitySong::query()->with('slots.chart:id,note_count,note_pattern')->when($only !== null, fn ($query) => $query->whereKey($only->id))->get();
-        foreach ($songs->where('linked_by_hand', false) as $song) {
-            $song->song_key = $this->match($song, $byTitle);
-        }
-        // A file none of the game's songs matches is the song the others of its folder are, when they agree.
-        $folders = $songs->whereNotNull('song_key')->groupBy(fn (WdbCommunitySong $song): string => self::folder($song) ?? '')
-            ->map(fn (Collection $files): Collection => $files->pluck('song_key')->unique());
-        foreach ($songs->where('linked_by_hand', false) as $song) {
-            $keys = $song->song_key === null && ($folder = self::folder($song)) !== null ? $folders->get($folder) : null;
-            if ($keys?->count() === 1) {
-                $song->song_key = $keys->first();
+        $automatic = $songs->where('linked_by_hand', false);
+        $automatic->each(fn (WdbCommunitySong $song) => $song->song_key = null);
+        // The unofficial songs only say which song a file is, never which of its charts are right: dropWrongCounts() is not given them.
+        foreach ([$byTitle, $this->imported(official: false)] as $known) {
+            foreach ($automatic->whereNull('song_key') as $song) {
+                $song->song_key = $this->match($song, $known);
             }
-            if ($song->isDirty('song_key')) {
-                $song->save();
+            // A file none of the game's songs matches is the song the others of its folder are, when they agree.
+            $folders = $songs->whereNotNull('song_key')->groupBy(fn (WdbCommunitySong $song): string => self::folder($song) ?? '')
+                ->map(fn (Collection $files): Collection => $files->pluck('song_key')->unique());
+            foreach ($automatic->whereNull('song_key') as $song) {
+                $keys = ($folder = self::folder($song)) !== null ? $folders->get($folder) : null;
+                if ($keys?->count() === 1) {
+                    $song->song_key = $keys->first();
+                }
             }
         }
+        $automatic->filter(fn (WdbCommunitySong $song): bool => $song->isDirty('song_key'))->each->save();
         [$dropped, $players] = $this->dropWrongCounts($songs, $byTitle);
         $this->file($only);
         $slots = WdbChart::query()->whereIn('id', array_keys($this->touched))->whereNotNull('community_slot_id')->distinct()->pluck('community_slot_id');
@@ -544,10 +547,11 @@ class WaddamburoCommunity
         });
     }
 
-    /** The official charts' note counts, to compare with. */
-    private function countOfficialNotes(): void
+    /** The note counts of the game's charts, official or not, to compare with. */
+    private function countGameNotes(): void
     {
-        WdbChart::query()->where('is_stock', true)->whereNull('note_count')->whereNotNull('notes')
+        WdbChart::query()->whereNull('note_count')->whereNotNull('notes')
+            ->where(fn ($query) => $query->where('is_stock', true)->orWhereHas('songs', fn ($songs) => $songs->where('family', 'Namco')))
             ->chunkById(500, function (Collection $charts): void {
                 foreach ($charts as $chart) {
                     $counted = WdbChart::judgedNotes((string) @gzdecode((string) $chart->notes));
@@ -567,20 +571,7 @@ class WaddamburoCommunity
      */
     private function gameSongs(bool $refresh): array
     {
-        $byTitle = [];
-        $counts = DB::table('wdb_chart_song')->join('wdb_charts', 'wdb_charts.id', '=', 'wdb_chart_song.wdb_chart_id')
-            ->where('wdb_charts.is_stock', true)->whereNotNull('wdb_charts.note_count')->distinct()
-            ->get(['wdb_song_id', 'course', 'note_count', 'note_pattern'])->groupBy('wdb_song_id');
-        $official = DB::table('wdb_songs')->where('family', 'Namco')
-            ->whereExists(fn ($query) => $query->from('wdb_chart_song')->join('wdb_charts', 'wdb_charts.id', '=', 'wdb_chart_song.wdb_chart_id')
-                ->whereColumn('wdb_chart_song.wdb_song_id', 'wdb_songs.id')->where('wdb_charts.is_stock', true))
-            ->orderBy('id')->get(['id', 'song_key', 'title']);
-        foreach ($official as $song) {
-            $charts = $counts->get($song->id, collect());
-            $byTitle[self::plain($song->title)][] = ['key' => $song->song_key,
-                'counts' => $charts->groupBy('course')->map(fn (Collection $rows): array => $rows->pluck('note_count')->map(intval(...))->unique()->values()->all())->all(),
-                'patterns' => $charts->pluck('note_pattern')->filter()->unique()->values()->all()];
-        }
+        $byTitle = $this->imported(official: true);
         foreach ($this->songDatabase($refresh) as $song) {
             $byCourse = [];
             foreach (self::COURSES as $name => $course) {
@@ -589,6 +580,31 @@ class WaddamburoCommunity
                 }
             }
             $byTitle[self::plain($song['title'])][] = ['key' => 'taikowiki-'.$song['songNo'], 'counts' => $byCourse, 'patterns' => []];
+        }
+        unset($byTitle['']);
+
+        return $byTitle;
+    }
+
+    /**
+     * The imported songs of the game, as gameSongs() has them: those with official charts, or those with none, which are
+     * mostly old songs players put back into Nijiiro. Those keep the game's song id, but anyone may have uploaded them.
+     *
+     * @return array<string, list<array{key: string, counts: array<int, list<int>>, patterns: list<string>}>>
+     */
+    private function imported(bool $official): array
+    {
+        $byTitle = [];
+        $charts = fn () => DB::table('wdb_chart_song')->join('wdb_charts', 'wdb_charts.id', '=', 'wdb_chart_song.wdb_chart_id');
+        $counts = $charts()->where('wdb_charts.is_stock', $official)->where('wdb_chart_song.source', '!=', 'Community')->whereNotNull('wdb_charts.note_count')
+            ->distinct()->get(['wdb_song_id', 'course', 'note_count', 'note_pattern'])->groupBy('wdb_song_id');
+        $stock = $charts()->whereColumn('wdb_chart_song.wdb_song_id', 'wdb_songs.id')->where('wdb_charts.is_stock', true);
+        $songs = DB::table('wdb_songs')->where('family', 'Namco')->whereExists($stock, not: ! $official)->orderBy('id')->get(['id', 'song_key', 'title']);
+        foreach ($songs as $song) {
+            $rows = $counts->get($song->id, collect());
+            $byTitle[self::plain($song->title)][] = ['key' => $song->song_key,
+                'counts' => $rows->groupBy('course')->map(fn (Collection $rows): array => $rows->pluck('note_count')->map(intval(...))->unique()->values()->all())->all(),
+                'patterns' => $rows->pluck('note_pattern')->filter()->unique()->values()->all()];
         }
         unset($byTitle['']);
 

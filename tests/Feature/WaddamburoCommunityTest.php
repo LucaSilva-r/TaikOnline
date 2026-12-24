@@ -340,6 +340,24 @@ it('files a song under the one whose very notes it has, and a folder\'s files un
         ->toBe(['Pop/Loose.tja', 'Pop/Own/New.tja', 'Pop/Own/Old.tja', 'Pop/Song/Two.tja', 'Pop/Tiny/Tiny.tja']);
 });
 
+it('files a song under one of the game no official chart is known of, whose note counts refuse nothing', function (): void {
+    community_official('unofficial', 'Song', 4, 'e')->update(['is_stock' => false, 'ranked_at' => null]);
+    community_commit('Song.tja', 'Song|0|1212');
+    community_sync();
+    expect(WdbCommunitySong::query()->sole()->song_key)->toBe('unofficial');
+
+    // Linked by hand, so that only the count could refuse it.
+    WdbCommunitySong::query()->sole()->update(['linked_by_hand' => true]);
+    community_commit('Song.tja', 'Song|0|12121');
+    community_sync();
+    expect(community_current()->note_count)->toBe(5)->and(community_current()->ranked_at)->not->toBeNull();
+    // An official song of that title goes first.
+    community_official('gamesong', 'Song', 5);
+    WdbCommunitySong::query()->sole()->update(['linked_by_hand' => false]);
+    community_sync();
+    expect(WdbCommunitySong::query()->sole()->song_key)->toBe('gamesong');
+});
+
 it('plays a dan course with community charts that have the notes it asks for', function (): void {
     community_commit('Song.tja', 'Song|0|1212');
     community_sync();
