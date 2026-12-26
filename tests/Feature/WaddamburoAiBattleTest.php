@@ -165,24 +165,24 @@ it('keeps an unapproved chart score but awards no AI progression', function (): 
             ->where('aiBattle.won', true)->where('aiBattle.counted', false)->where('aiBattle.progress.wins', 0));
 });
 
-it('verifies an offline battle from the setup it uploads with, in play order', function (): void {
+it('verifies an offline battle from the setup it uploads with, in play order', function (array $sent, int $version): void {
     [$player, $chart, $token] = ai_fixture();
     ai_scorer();
     $offline = ['id' => '00000000-0000-0000-0000-000000000000', 'seed' => 4321, 'chart_sha256' => $chart->sha256,
         'course' => 3, 'options' => 0, 'support_level' => 0];
     $play = ai_play($offline, ['ai_session_id' => null, 'ai_prior_median_ms' => 4.5, 'ai_prior_variance' => 300,
-        'played_at' => now()->subHour()->toIso8601String()]);
+        'played_at' => now()->subHour()->toIso8601String(), ...$sent]);
 
     $this->withToken($token)->postJson('/api/wdb/plays', ['plays' => [$play]])->assertOk()->assertJsonPath('accepted', [$play['id']]);
 
-    $this->assertDatabaseHas('wdb_ai_sessions', ['play_id' => $play['id'], 'seed' => 4321, 'version' => 1,
+    $this->assertDatabaseHas('wdb_ai_sessions', ['play_id' => $play['id'], 'seed' => 4321, 'version' => $version,
         'base_sha256' => $chart->sha256, 'hit_median' => 4.5, 'hit_variance' => 300]);
     $this->assertDatabaseHas('wdb_ai_battles', ['id' => $play['id'], 'eligible' => true, 'sections' => 'WWW', 'points' => 3]);
     Process::assertRan(fn (PendingProcess $process): bool => json_decode(trim((string) $process->input), true)['ai_battle']['hit_median_ms'] === 4.5);
     // A retried upload keeps its one setup.
     $this->postJson('/api/wdb/plays', ['plays' => [$play]])->assertOk();
     expect(DB::table('wdb_ai_sessions')->where('play_id', $play['id'])->count())->toBe(1);
-});
+})->with(['an older client' => [[], 1], 'a client naming its rules' => [['ai_version' => 2], 2]]);
 
 it('does not create an offline setup for an intermediate chart without its base', function (): void {
     [$player, $chart, $token] = ai_fixture();
@@ -470,7 +470,7 @@ it('binds each supported AI model to its own setup and verifies old and new play
         ->assertOk()->assertJsonPath('version', $version)->json();
     $again = $this->postJson('/api/wdb/ai/battles', ai_setup($chart, ['version' => $version]))->assertOk()->json();
     expect($again['id'])->toBe($session['id']);
-    $this->postJson('/api/wdb/ai/battles', ai_setup($chart, ['version' => 2]))->assertUnprocessable();
+    $this->postJson('/api/wdb/ai/battles', ai_setup($chart, ['version' => 3]))->assertUnprocessable();
     $play = ai_play($session);
 
     $this->postJson('/api/wdb/plays', ['plays' => [$play]])->assertOk()->assertJsonPath('accepted', [$play['id']]);
@@ -478,7 +478,7 @@ it('binds each supported AI model to its own setup and verifies old and new play
     $this->assertDatabaseHas('wdb_ai_sessions', ['id' => $session['id'], 'version' => $version, 'play_id' => $play['id']]);
     $this->assertDatabaseHas('wdb_ai_battles', ['id' => $play['id'], 'eligible' => true, 'sections' => 'WWW', 'points' => 3]);
     Process::assertRan(fn (PendingProcess $process): bool => json_decode(trim((string) $process->input), true)['ai_battle']['version'] === $version);
-})->with([1]);
+})->with([1, 2]);
 
 it('does not verify a score under a different model than its server setup', function (): void {
     Notification::fake();

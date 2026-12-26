@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'wdb_dan_series',
     'wdb_earned_only',
     'wdb_seen_rewards',
+    'wdb_nijiiro_rewards_seen',
     'wdb_title_parts',
     'wdb_gacha_spent',
     'default_tone_setting',

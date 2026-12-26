@@ -221,7 +221,7 @@
 
     let donChanName = $state(mydonName);
     let donChanTitle = $derived(title);
-    let selectedTitlePlateId = $derived(titlePlateById(titlePlateId).id);
+    let selectedTitlePlateId = $derived(titlePlateId > 3 ? 0 : titlePlateId);
     let selectedOfficialTitleId = $derived(officialTitleId);
     let selectedFace = $state(colorFace);
     let selectedBody = $state(colorBody);
@@ -274,9 +274,18 @@
         return (partText(partFirst) + middle + partText(partSecond)).trim();
     });
 
+    // An official title's plate past the custom ones is Nijiiro's.
+    const NIJIIRO_PLATE: TitlePlate = {
+        id: 4,
+        label: 'Nijiiro',
+        backgroundClass:
+            'bg-[linear-gradient(90deg,#12a5a5_0%,#7ff0e4_50%,#12a5a5_100%)]',
+    };
+
     function titlePlateById(id: number): TitlePlate {
         return (
-            TITLE_PLATES.find((plate) => plate.id === id) ?? TITLE_PLATES[0]!
+            TITLE_PLATES.find((plate) => plate.id === id) ??
+            (id > 3 ? NIJIIRO_PLATE : TITLE_PLATES[0]!)
         );
     }
 

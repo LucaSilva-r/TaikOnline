@@ -487,6 +487,7 @@ class WaddamburoController extends Controller
             'plays.*.ai_base_sha256' => ['nullable', 'string', 'regex:/\A[0-9a-f]{64}\z/'],
             'plays.*.ai_prior_median_ms' => ['nullable', 'numeric', 'between:-1000,1000'],
             'plays.*.ai_prior_variance' => ['nullable', 'numeric', 'between:0,1000000'],
+            'plays.*.ai_version' => ['nullable', 'integer', 'between:1,'.WaddamburoAiBattles::VERSION],
             'plays.*.ai_challenge' => ['nullable', 'boolean'],
             'plays.*.ai_won' => ['required_if:plays.*.mode,ai_battle', 'nullable', 'boolean'],
             'plays.*.ai_sections' => ['required_if:plays.*.mode,ai_battle', 'nullable', 'string', 'regex:/\A[WL]{1,8}\z/'],
@@ -716,7 +717,7 @@ class WaddamburoController extends Controller
             'account_name' => $player->user?->name,
             // The account's custom Don-chan (a transparent PNG), for the game's account picker.
             'avatar' => $player->user?->avatar,
-            // Name-board title (RESTRICTED while banned, so every screen shows it) and plate (0 wood, 1 rainbow, 2 gold, 3 purple).
+            // Name-board title (RESTRICTED while banned, so every screen shows it) and plate (0 wood, 1 rainbow, 2 gold, 3 purple; from 4 Nijiiro's).
             'title' => $player->activeBan() !== null ? 'RESTRICTED' : $cosmetics?->title,
             'title_plate' => (int) ($cosmetics?->titleplate_id ?? 0),
             'dan_rank' => $dan['rank'] ?? 0,
@@ -731,6 +732,8 @@ class WaddamburoController extends Controller
             'locked' => $locked,
             // Earned rewards not shown yet: Song Select's menu offers their animation (reward_shop) while there are some.
             'pending_rewards' => app(WaddamburoUnlocks::class)->pending($player),
+            // Nijiiro's AI battle rewards: the win count up to which a game handed them out.
+            'nijiiro_rewards_seen' => (int) ($cosmetics?->wdb_nijiiro_rewards_seen ?? 0),
             'look' => [
                 'costume' => $visibleCostume($equipped),
                 // The entry's three costume sets: [kigurumi, head, body, puchi, make] each.

@@ -18,11 +18,13 @@ final class TaikoTitleCatalog
     public function __construct(private readonly ?string $catalogPath = null) {}
 
     /**
+     * A version's titles, by id. Waddamburo's (PlayerCosmetic::WADDAMBURO) are Green's and Nijiiro's: one numbering.
+     *
      * @return array<int, array{id: int, name: string, plate: int}>
      */
-    public function titles(TaikoGameVersion $version): array
+    public function titles(TaikoGameVersion|string $version): array
     {
-        $range = $this->data()['versions'][$version->value] ?? null;
+        $range = $this->data()['versions'][$version instanceof TaikoGameVersion ? $version->value : $version] ?? null;
         if ($range === null) {
             return [];
         }
@@ -40,7 +42,7 @@ final class TaikoTitleCatalog
     /**
      * @return array{id: int, name: string, plate: int}|null
      */
-    public function find(TaikoGameVersion $version, int $titleId): ?array
+    public function find(TaikoGameVersion|string $version, int $titleId): ?array
     {
         foreach ($this->titles($version) as $title) {
             if ($title['id'] === $titleId) {
@@ -54,13 +56,13 @@ final class TaikoTitleCatalog
     /**
      * @return array<int, int>
      */
-    public function ids(TaikoGameVersion $version): array
+    public function ids(TaikoGameVersion|string $version): array
     {
         return array_column($this->titles($version), 'id');
     }
 
     public function selectedTitleId(
-        TaikoGameVersion $version,
+        TaikoGameVersion|string $version,
         string $titleText,
         int $titlePlateId,
     ): int {

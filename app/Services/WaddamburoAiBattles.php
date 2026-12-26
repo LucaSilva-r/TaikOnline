@@ -16,7 +16,8 @@ use Illuminate\Validation\ValidationException;
 /** Immutable server-issued battle setups and progression derived from verified replays. */
 class WaddamburoAiBattles
 {
-    public const VERSION = 1;
+    /** The newest battle rules (2: songs under 100 s have 3 sections; 1: under 60 s). Battles stay judged by their own. */
+    public const VERSION = 2;
 
     /** The shared Green rank requirements; rank 10 uses the challenge folder instead of stars. */
     private const STEPS = [1, 8, 15, 30, 45, 60, 75, 90, 105, 120, 150];
@@ -122,7 +123,7 @@ class WaddamburoAiBattles
             DB::table('wdb_ai_sessions')->insert([
                 'id' => $id, 'baid' => $baid, 'sequence' => 1 + (int) DB::table('wdb_ai_sessions')->where('baid', $baid)->max('sequence'),
                 'chart_sha256' => $play['chart_sha256'], 'base_sha256' => $base, 'course' => (int) $play['course'],
-                'options' => (int) ($play['options'] ?? 0), 'support_level' => $support, 'version' => self::VERSION,
+                'options' => (int) ($play['options'] ?? 0), 'support_level' => $support, 'version' => (int) ($play['ai_version'] ?? 1), // clients from before version 2 do not name it
                 'seed' => (int) $play['seed'],
                 'ranked' => WdbChart::query()->where('sha256', $base)->whereNotNull('ranked_at')->exists()
                     && Sanction::activeFor($baid, SanctionType::Ban) === null,

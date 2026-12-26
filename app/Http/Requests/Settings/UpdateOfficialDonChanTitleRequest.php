@@ -24,7 +24,7 @@ class UpdateOfficialDonChanTitleRequest extends FormRequest
         $titleRules = ['bail', 'required', 'integer'];
 
         if ($version instanceof TaikoGameVersion && $version->supportsCostumeSlots()) {
-            $titleRules[] = Rule::in($catalog->ids($version));
+            $titleRules[] = Rule::in($catalog->ids($this->attributes->get('cosmeticVersion') ?? $version));
         }
 
         return [
