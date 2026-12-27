@@ -21,6 +21,7 @@ function medal_song(string $at, array $overrides = []): array
 
 it('pays a home credit every three songs, with Green\'s daily, weekly and monthly bonuses', function (): void {
     [$player, $token] = medal_fixture();
+    $this->travelTo('2026-11-21 12:00:00'); // the season of the plays below
     $send = fn (array $songs) => $this->withToken($token)->postJson('/api/wdb/medals/songs', ['songs' => $songs])->assertOk();
 
     // Two songs: no credit yet.
@@ -49,6 +50,7 @@ it('pays a home credit every three songs, with Green\'s daily, weekly and monthl
 
 it('pays an arcade credit once per credit id and a dan course on its own', function (): void {
     [$player, $token] = medal_fixture();
+    $this->travelTo('2026-11-21 12:00:00'); // the season of the plays below
     $credit = (string) Str::uuid();
 
     $this->withToken($token)->postJson('/api/wdb/medals/songs', ['songs' => [
@@ -71,6 +73,7 @@ it('takes a cabinet\'s songs for the card on each song', function (): void {
 
 it('tells the game the wallet and the last paid day in the profile', function (): void {
     [$player, $token] = medal_fixture();
+    $this->travelTo('2026-11-21 12:00:00'); // the season of the plays below
     $this->withToken($token)->getJson('/api/wdb/me')->assertOk()->assertJsonPath('medals', 0)->assertJsonPath('last_medal_day', null);
 
     $at = '2026-11-19T20:00:00+01:00';
@@ -173,6 +176,41 @@ it('checks Green\'s condition titles at the end of a home credit', function (): 
     $upload([$song(true, '2026-11-20T11:00:00+01:00'), $song(true, '2026-11-20T11:05:00+01:00'), $song(true, '2026-11-20T11:10:00+01:00')]);
     expect($titles())->toContain(106, 131, 144, 181, 151)->not->toContain(146);
 })->skip(fn () => ! file_exists(config('taiko_green.data_path').'/green/green_title_conditions.json'), 'needs the Green title conditions data file');
+
+it('counts official and linked community charts towards the titles, not unofficial ones, with Green\'s own title numbers', function (): void {
+    [$player, $token] = medal_fixture();
+    $songId = fn (string $key): int => DB::table('wdb_songs')->insertGetId(['family' => 'Namco', 'song_key' => $key, 'title' => $key, 'created_at' => now(), 'updated_at' => now()]);
+    $credit = function (int $songId, string $source, bool $official, string $day) use ($token): void {
+        $sha = hash('sha256', $day);
+        $chart = \App\Models\WdbChart::query()->create(['sha256' => $sha, 'notes' => 'x', 'title' => 'x', 'course' => 3, 'source' => $source === 'Community' ? 'Tja' : $source]);
+        $chart->forceFill(['is_stock' => $official])->save();
+        DB::table('wdb_chart_song')->insert(['wdb_chart_id' => $chart->id, 'wdb_song_id' => $songId, 'source' => $source, 'release' => '']);
+        $this->withToken($token)->postJson('/api/wdb/medals/songs', ['songs' => array_map(
+            fn (int $i): array => medal_song("{$day}T10:0{$i}:00+01:00", ['id' => (string) Str::uuid(), 'chart_sha256' => $sha]), [0, 1, 2])])->assertOk();
+    };
+    $titles = fn () => array_map('intval', \App\Models\PlayerCosmetic::query()->where('baid', $player->baid)
+        ->where('game_version', 'waddamburo')->value('unlocked_titles') ?? []);
+
+    // Playing song 601 gives title 596, イカしたボーイ (the 524th named title), and its kigurumi 146.
+    $music = collect(app(\App\Services\WaddamburoTitles::class)->musicInfo())->search(fn (array $song): bool => $song['uid'] === 601);
+    $id = $songId($music);
+    $credit($id, 'Nijiiro', false, '2026-11-20'); // an unofficial chart in the game's folder
+    expect($titles())->not->toContain(596);
+    $credit($id, 'Nijiiro', true, '2026-11-21');
+    expect($titles())->toContain(596)->not->toContain(524);
+    expect(app(\App\Services\WaddamburoUnlocks::class)->allows($player->refresh(), 3, 146))->toBeTrue();
+
+    // A community chart of song 339: title 597.
+    $credit($songId(collect(app(\App\Services\WaddamburoTitles::class)->musicInfo())->search(fn (array $song): bool => $song['uid'] === 339)), 'Community', false, '2026-11-22');
+    expect($titles())->toContain(597);
+})->skip(fn () => ! file_exists(config('taiko_green.data_path').'/green/green_title_conditions.json'), 'needs the Green title conditions data file');
+
+it('gives the titles recorded under a wrong number their own', function (): void {
+    [$player] = medal_fixture();
+    $row = \App\Models\PlayerCosmetic::query()->updateOrCreate(['baid' => $player->baid, 'game_version' => 'waddamburo'], ['unlocked_titles' => [106, 360, 363, 524, 616]]);
+    (require database_path('migrations/2026_12_27_170000_fix_waddamburo_title_numbers.php'))->up();
+    expect($row->refresh()->unlocked_titles)->toBe([106, 360, 363, 524, 616, 364, 596, 760]);
+});
 
 it('checks the condition titles that ask for an option, the drum or the timer', function (): void {
     [$player, $token] = medal_fixture();

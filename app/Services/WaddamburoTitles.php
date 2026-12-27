@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\File;
  * Green's condition titles, checked at the end of each credit as the cabinet does (research/ghidra/rewards-green.md):
  * the credit's songs against green_title_conditions.json (title -> condition, from the titles' names; lab
  * research/ghidra/scripts/green_title_conditions.py). Earned titles join the player's Waddamburo titles, so what they
- * give unlocks ("Only what I earned") and shows as new rewards. A song counts as Green's when its chart is a stock one;
+ * give unlocks ("Only what I earned") and shows as new rewards. A song counts when its chart is an official one, whichever
+ * game's export brought it first (Green and Nijiiro share most charts), or a community one linked to the song;
  * cleared and full combo come from its verified play (failed songs are not uploaded: not cleared).
  */
 class WaddamburoTitles
@@ -154,8 +155,9 @@ class WaddamburoTitles
     }
 
     /**
-     * Green's song facts for stock charts: chart sha256 -> musicid, uniqueId, genre, tags (musicinfo.xml).
-     * <paramref name="anySource"/>: Nijiiro's charts of a Namco song too (the same musicid), not only Green's own.
+     * Green's song facts for official charts (Green's, Nijiiro's: the same musicids) and community ones linked to the song:
+     * chart sha256 -> musicid, uniqueId, genre, tags (musicinfo.xml). <paramref name="anySource"/>: unofficial charts in a
+     * game's folder too.
      *
      * @param  list<string>  $charts
      * @return array<string, array{music_id: string, uid: int, genre: string, tags: list<int>}>
@@ -168,7 +170,8 @@ class WaddamburoTitles
         $music = $this->musicInfo();
         $keys = DB::table('wdb_charts')->join('wdb_chart_song', 'wdb_chart_song.wdb_chart_id', '=', 'wdb_charts.id')
             ->join('wdb_songs', 'wdb_songs.id', '=', 'wdb_chart_song.wdb_song_id')
-            ->whereIn('wdb_charts.sha256', $charts)->when(! $anySource, fn ($query) => $query->where('wdb_charts.source', 'Stock'))
+            ->whereIn('wdb_charts.sha256', $charts)->when(! $anySource, fn ($query) => $query->where(fn ($query) => $query
+            ->where('wdb_charts.is_stock', true)->orWhereIn('wdb_chart_song.source', ['Stock', 'Community'])))
             ->where('wdb_songs.family', 'Namco')
             ->pluck('wdb_songs.song_key', 'wdb_charts.sha256');
         $info = [];
