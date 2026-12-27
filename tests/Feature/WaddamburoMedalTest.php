@@ -205,6 +205,45 @@ it('counts official and linked community charts towards the titles, not unoffici
     expect($titles())->toContain(597);
 })->skip(fn () => ! file_exists(config('taiko_green.data_path').'/green/green_title_conditions.json'), 'needs the Green title conditions data file');
 
+it('hands out Nijiiro\'s titles and costume parts after each song, once', function (): void {
+    [$player, $token] = medal_fixture();
+    $unlocks = app(\App\Services\WaddamburoUnlocks::class);
+    $play = function (string $key, string $at, bool $fc = false) use ($player, $token): void {
+        $sha = hash('sha256', $key);
+        $chart = \App\Models\WdbChart::query()->firstOrCreate(['sha256' => $sha], ['notes' => 'x', 'title' => $key, 'course' => 3, 'source' => 'Nijiiro']);
+        $chart->forceFill(['is_stock' => true])->save();
+        $song = DB::table('wdb_songs')->where('song_key', $key)->value('id')
+            ?? DB::table('wdb_songs')->insertGetId(['family' => 'Namco', 'song_key' => $key, 'title' => $key, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('wdb_chart_song')->insertOrIgnore(['wdb_chart_id' => $chart->id, 'wdb_song_id' => $song, 'source' => 'Nijiiro', 'release' => '']);
+        $id = (string) Str::uuid();
+        \App\Models\WdbPlay::query()->create(['id' => $id, 'baid' => $player->baid, 'wdb_chart_id' => $chart->id, 'mode' => 'normal', 'course' => 3, 'score' => 1,
+            'great' => 100, 'good' => 0, 'miss' => $fc ? 0 : 1, 'max_combo' => 100, 'rolls' => 0, 'gauge' => 50, 'cleared' => true,
+            'scoring_version' => 1, 'engine_version' => 'test', 'played_at' => $at, 'replay' => 'inputs']);
+        $this->withToken($token)->postJson('/api/wdb/medals/songs', ['songs' => [medal_song($at, ['id' => $id, 'chart_sha256' => $sha])]])->assertOk();
+    };
+    $rewards = fn (): array => collect($this->withToken($token)->postJson('/api/wdb/rewards/nijiiro/song')->assertOk()->json('rewards'))
+        ->map(fn (array $reward): array => [$reward['type'], $reward['id']])->all();
+    $file = json_decode(file_get_contents(config('taiko_green.data_path').'/green/nijiiro_reward_conditions.json'), true);
+    $key = fn (int $uid): string => collect($file['songs'])->search(fn (array $song): bool => $song['uid'] === $uid);
+
+    // No song yet: nothing. Song 966, only in Nijiiro: title 836 and 仮面ライダーセイバー (kigurumi 154), locked until then.
+    expect($rewards())->toBe([])->and($unlocks->allows($player, 3, 154))->toBeFalse();
+    $play($key(966), '2026-11-20T10:00:00+01:00');
+    expect($rewards())->toBe([[0, 836], [3, 154]])->and($unlocks->allows($player->refresh(), 3, 154))->toBeTrue();
+    // Green has no such costume: not among its rewards. Shown ones do not come back.
+    expect($unlocks->pending($player))->toBe([]);
+    $this->withToken($token)->postJson('/api/wdb/rewards/seen', ['items' => [[0, 836], [3, 154]]])->assertOk();
+    expect($rewards())->toBe([]);
+
+    // A full combo title needs the full combo.
+    $title = collect($file['conditions'])->first(fn (array $condition): bool => $condition['kind'] === 'fc_any' && $condition['course'] === 3
+        && collect($file['songs'])->contains('uid', $condition['uids'][0]));
+    $play($key($title['uids'][0]), '2026-11-20T10:05:00+01:00');
+    expect($rewards())->not->toContain([0, $title['title_id']]);
+    $play($key($title['uids'][0]), '2026-11-20T10:10:00+01:00', fc: true);
+    expect($rewards())->toContain([0, $title['title_id']]);
+})->skip(fn () => ! file_exists(config('taiko_green.data_path').'/green/nijiiro_reward_conditions.json'), 'needs the Nijiiro reward conditions data file');
+
 it('gives the titles recorded under a wrong number their own', function (): void {
     [$player] = medal_fixture();
     $row = \App\Models\PlayerCosmetic::query()->updateOrCreate(['baid' => $player->baid, 'game_version' => 'waddamburo'], ['unlocked_titles' => [106, 360, 363, 524, 616]]);

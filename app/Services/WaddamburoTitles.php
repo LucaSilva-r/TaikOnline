@@ -17,20 +17,54 @@ use Illuminate\Support\Facades\File;
  * give unlocks ("Only what I earned") and shows as new rewards. A song counts when its chart is an official one, whichever
  * game's export brought it first (Green and Nijiiro share most charts), or a community one linked to the song;
  * cleared and full combo come from its verified play (failed songs are not uploaded: not cleared).
+ * Nijiiro's own titles, and the costume parts it gives for a song without a title, come from
+ * nijiiro_reward_conditions.json (lab tools/nijiiro/reward_conditions.py); its results hand rewards out after each song
+ * (checkLastSong).
  */
 class WaddamburoTitles
 {
+    /** The conditions one song meets by itself, whatever the rest of its credit. */
+    private const SONG_KINDS = ['play_any', 'clear_any', 'fc_any', 'hits'];
+
+    /**
+     * What the player's last song earns by itself, as Nijiiro's results give it; its whole credit when it ended with it.
+     * The credit's own check later finds nothing new.
+     *
+     * @return bool whether anything was earned
+     */
+    public function checkLastSong(Player $player, bool $creditEnd): bool
+    {
+        $last = WdbMedalSong::query()->where('baid', $player->baid)->where('kind', 'song')->orderByDesc('played_at')->orderByDesc('created_at')->first();
+        if ($last === null) {
+            return false;
+        }
+        if ($creditEnd && $last->credit_id !== null) {
+            return $this->checkCredit($player, WdbMedalSong::query()->where('baid', $player->baid)->where('kind', 'song')
+                ->where('credit_id', $last->credit_id)->orderBy('played_at')->get()->all());
+        }
+
+        return $this->check($player, [$last], array_filter($this->conditions(), fn (array $condition): bool => in_array($condition['kind'], self::SONG_KINDS, true)));
+    }
+
     /**
      * Checks a finished credit's songs and records the titles it earns.
      *
      * @param  list<WdbMedalSong>  $songs  the credit's songs, in order
-     * @return list<int> the new title ids
+     * @return bool whether anything was earned
      */
-    public function checkCredit(Player $player, array $songs): array
+    public function checkCredit(Player $player, array $songs): bool
     {
-        $conditions = $this->conditions();
+        return $this->check($player, $songs, $this->conditions());
+    }
+
+    /**
+     * @param  list<WdbMedalSong>  $songs
+     * @param  array<array<string, mixed>>  $conditions
+     */
+    private function check(Player $player, array $songs, array $conditions): bool
+    {
         if ($conditions === [] || $songs === []) {
-            return [];
+            return false;
         }
         $info = $this->songInfo(array_values(array_filter(array_map(fn (WdbMedalSong $song): ?string => $song->chart_sha256, $songs))));
         $plays = WdbPlay::query()->whereKey(array_map(fn (WdbMedalSong $song): string => $song->id, $songs))->get()->keyBy('id');
@@ -56,20 +90,29 @@ class WaddamburoTitles
         }, $songs);
 
         $owned = $this->owned($player);
+        $row = PlayerCosmetic::query()->firstOrCreate(['baid' => $player->baid, 'game_version' => PlayerCosmetic::WADDAMBURO]);
         $earned = [];
+        $costumes = $row->unlocked_costumes ?? [];
         foreach ($conditions as $condition) {
-            $id = (int) $condition['title_id'];
-            if (! in_array($id, $owned, true) && $this->met($condition, $credit, $player)) {
-                $earned[] = $id;
+            if (isset($condition['item'])) {
+                // A costume part of its own: into the row's parts, by slot (as a cabinet's row keeps them).
+                [$type, $id] = array_map('intval', $condition['item']);
+                $slot = (string) WaddamburoUnlocks::COSTUME_SLOTS[$type];
+                if (! in_array($id, array_map('intval', $costumes[$slot] ?? []), true) && $this->met($condition, $credit, $player)) {
+                    $costumes[$slot][] = $id;
+                }
+            } elseif (! in_array((int) $condition['title_id'], $owned, true) && $this->met($condition, $credit, $player)) {
+                $earned[] = (int) $condition['title_id'];
             }
         }
-        if ($earned !== []) {
-            $row = PlayerCosmetic::query()->firstOrCreate(['baid' => $player->baid, 'game_version' => PlayerCosmetic::WADDAMBURO]);
-            $row->unlocked_titles = array_values(array_unique([...array_map('intval', $row->unlocked_titles ?? []), ...$earned]));
-            $row->save();
+        if ($earned === [] && $costumes === ($row->unlocked_costumes ?? [])) {
+            return false;
         }
+        $row->unlocked_titles = array_values(array_unique([...array_map('intval', $row->unlocked_titles ?? []), ...$earned]));
+        $row->unlocked_costumes = $costumes;
+        $row->save();
 
-        return $earned;
+        return true;
     }
 
     /** @param  list<array{song: ?array, cleared: bool, fc: bool, ryo: bool, best: bool, course: ?int, hits: int, options: int, chart: ?string, side: int, seconds: ?int}>  $credit */
@@ -167,7 +210,7 @@ class WaddamburoTitles
         if ($charts === []) {
             return [];
         }
-        $music = $this->musicInfo();
+        $music = $this->musicInfo() + $this->nijiiro()['songs'];
         $keys = DB::table('wdb_charts')->join('wdb_chart_song', 'wdb_chart_song.wdb_chart_id', '=', 'wdb_charts.id')
             ->join('wdb_songs', 'wdb_songs.id', '=', 'wdb_chart_song.wdb_song_id')
             ->whereIn('wdb_charts.sha256', $charts)->when(! $anySource, fn ($query) => $query->where(fn ($query) => $query
@@ -220,6 +263,31 @@ class WaddamburoTitles
         }
         $path = config('taiko_green.data_path').DIRECTORY_SEPARATOR.'green'.DIRECTORY_SEPARATOR.'green_title_conditions.json';
 
-        return $conditions = File::exists($path) ? (json_decode(File::get($path), true)['titles'] ?? []) : [];
+        return $conditions = [...(File::exists($path) ? (json_decode(File::get($path), true)['titles'] ?? []) : []), ...$this->nijiiro()['conditions']];
+    }
+
+    /**
+     * What only Nijiiro gives, and the songs only it has (none when the data file is missing).
+     *
+     * @return array{conditions: list<array<string, mixed>>, songs: array<string, array{uid: int, genre: string, tags: list<int>}>}
+     */
+    private function nijiiro(): array
+    {
+        static $data = null;
+        if ($data !== null) {
+            return $data;
+        }
+        $path = config('taiko_green.data_path').DIRECTORY_SEPARATOR.'green'.DIRECTORY_SEPARATOR.'nijiiro_reward_conditions.json';
+        $file = File::exists($path) ? json_decode(File::get($path), true) : [];
+
+        return $data = ['conditions' => $file['conditions'] ?? [],
+            'songs' => array_map(fn (array $song): array => [...$song, 'tags' => []], $file['songs'] ?? [])];
+    }
+
+    /** @return list<array{int, int}> the costume parts of their own: [type, id] */
+    public function songItems(): array
+    {
+        return array_values(array_map(fn (array $condition): array => array_map('intval', $condition['item']),
+            array_filter($this->nijiiro()['conditions'], fn (array $condition): bool => isset($condition['item']))));
     }
 }

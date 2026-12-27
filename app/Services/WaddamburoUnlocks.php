@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\File;
  * Waddamburo's "Only what I earned" mode: what a player has not earned yet. Only items with a known way to earn
  * them in Green lock (research/wiki in the lab repo): the goods Green's reward shop sold, every season, and the AI battle
  * win rewards (Green's and Nijiiro's), and what Green's condition titles give (green_reward_table.json: title → song, tone, costume parts);
+ * the costume parts Nijiiro gives for playing a song (WaddamburoTitles::songItems);
  * and the goods with no way to earn them in Green that Waddamburo's shop sells by the day (WaddamburoShopPool: Katsu
  * Medal goods, older versions', expired campaigns'), and the collab puchi of Waddamburo's events (WaddamburoEvents); everything else stays
  * free (the other puchi, tones 6+; every make but the plain face is a Katsu good). Owned: bought in Waddamburo's
@@ -23,7 +24,7 @@ use Illuminate\Support\Facades\File;
 class WaddamburoUnlocks
 {
     /** Item type (Green's shop numbering) → the cosmetics row's costume slot. */
-    private const COSTUME_SLOTS = [3 => 1, 5 => 2, 4 => 3, 6 => 4, 7 => 5];
+    public const COSTUME_SLOTS = [3 => 1, 5 => 2, 4 => 3, 6 => 4, 7 => 5];
 
     /**
      * Green's AI battle rewards: [type, id (songs by uniqueId), total wins] (wiki 作品/新AC/AIバトル演奏/グリーン).
@@ -123,22 +124,33 @@ class WaddamburoUnlocks
      * mode: [type, id, music_id] (songs by uniqueId, with their musicid). Bought goods (seen in the shop) and what the
      * card already had on a Green cabinet are not new.
      *
+     * For Nijiiro's results: the titles themselves (type 0) and costume parts, each title before what it gives, the last
+     * earned first. AI battle wins have their own screens there, and its songs never lock.
+     *
      * @return list<array{type: int, id: int, music_id: ?string}>
      */
-    public function pending(Player $player): array
+    public function pending(Player $player, bool $nijiiro = false): array
     {
         $wdb = $player->cosmetics()->where('game_version', PlayerCosmetic::WADDAMBURO)->first();
         $earned = [];
-        $wins = app(WaddamburoAiBattles::class)->progress((int) $player->baid)['wins'];
+        $wins = $nijiiro ? 0 : app(WaddamburoAiBattles::class)->progress((int) $player->baid)['wins'];
         foreach (self::AI_BATTLE_REWARDS as [$type, $id, $needed]) {
             if ($wins >= $needed) {
                 $earned["{$type}:{$id}"] = [$type, $id];
             }
         }
-        $titles = array_map('intval', $wdb?->unlocked_titles ?? []);
+        $gives = [];
         foreach ($this->titleRewards() as [$type, $id, $title]) {
-            if (in_array($title, $titles, true)) {
+            $gives[$title][] = [$type, $id];
+        }
+        foreach (array_reverse(array_map('intval', $wdb?->unlocked_titles ?? [])) as $title) {
+            foreach ([...($nijiiro ? [[0, $title]] : []), ...($gives[$title] ?? [])] as [$type, $id]) {
                 $earned["{$type}:{$id}"] = [$type, $id];
+            }
+        }
+        foreach ($nijiiro ? self::COSTUME_SLOTS : [] as $type => $slot) {
+            foreach (array_reverse(($wdb?->unlocked_costumes ?? [])[(string) $slot] ?? []) as $id) {
+                $earned["{$type}:{$id}"] = [$type, (int) $id];
             }
         }
         $green = $player->cosmetics()->where('game_version', TaikoGameVersion::Green->value)->first();
@@ -152,7 +164,7 @@ class WaddamburoUnlocks
         }
         $skip = array_flip([...$old, ...($wdb?->wdb_seen_rewards ?? [])]);
         $new = array_values(array_filter($earned, fn (array $item, string $key): bool => ! isset($skip[$key])
-            && in_array($item[0], self::SHOWN_TYPES, true), ARRAY_FILTER_USE_BOTH));
+            && in_array($item[0], $nijiiro ? [0, ...array_keys(self::COSTUME_SLOTS)] : self::SHOWN_TYPES, true), ARRAY_FILTER_USE_BOTH));
         $musicIds = Song::query()->where('version', TaikoGameVersion::Green->value)
             ->whereIn('unique_id', array_column(array_filter($new, fn (array $item) => $item[0] === 1), 1))->pluck('music_id', 'unique_id');
 
@@ -188,7 +200,7 @@ class WaddamburoUnlocks
         foreach ($this->titleRewards() as [$type, $id]) {
             $items["{$type}:{$id}"] = [$type, $id];
         }
-        foreach (app(WaddamburoShopPool::class)->items() as [$type, $id]) {
+        foreach ([...app(WaddamburoTitles::class)->songItems(), ...app(WaddamburoShopPool::class)->items()] as [$type, $id]) {
             $items["{$type}:{$id}"] = [$type, $id];
         }
         foreach (app(WaddamburoKatsuShop::class)->items() as [$type, $id]) {
@@ -255,8 +267,8 @@ class WaddamburoUnlocks
         }
         $owned[1] = [...($owned[1] ?? []), ...array_map('intval', $player->unlocked_song_numbers ?? [])];
         $green = $player->cosmetics()->where('game_version', TaikoGameVersion::Green->value)->first();
-        $titles = array_map('intval', [...($green?->unlocked_titles ?? []),
-            ...($player->cosmetics()->where('game_version', PlayerCosmetic::WADDAMBURO)->first()?->unlocked_titles ?? [])]);
+        $wdb = $player->cosmetics()->where('game_version', PlayerCosmetic::WADDAMBURO)->first();
+        $titles = array_map('intval', [...($green?->unlocked_titles ?? []), ...($wdb?->unlocked_titles ?? [])]);
         foreach ($this->titleRewards() as [$type, $id, $title]) {
             if (in_array($title, $titles, true)) {
                 $owned[$type][] = $id;
@@ -266,7 +278,8 @@ class WaddamburoUnlocks
         $owned[WaddamburoEvents::PUCHI] = [...($owned[WaddamburoEvents::PUCHI] ?? []), ...app(WaddamburoEvents::class)->owned((int) $player->baid)];
         $owned[2] = [...($owned[2] ?? []), ...array_map('intval', $green?->unlocked_tones ?? [])];
         foreach (self::COSTUME_SLOTS as $type => $slot) {
-            $owned[$type] = [...($owned[$type] ?? []), ...array_map('intval', ($green?->unlocked_costumes ?? [])[(string) $slot] ?? [])];
+            $owned[$type] = [...($owned[$type] ?? []), ...array_map('intval', [...(($green?->unlocked_costumes ?? [])[(string) $slot] ?? []),
+                ...(($wdb?->unlocked_costumes ?? [])[(string) $slot] ?? [])])];
         }
 
         return $owned;

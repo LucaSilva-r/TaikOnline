@@ -101,6 +101,21 @@ class WaddamburoShopController extends Controller
     }
 
     /**
+     * What Nijiiro's results hand out: the player's last song (uploaded first) is checked now, with its credit when that
+     * ended, and the answer is every title and costume part not shown yet, the newest first.
+     */
+    public function nijiiroSong(Request $request, WaddamburoUnlocks $unlocks, WaddamburoTitles $titles): JsonResponse
+    {
+        $player = Player::query()->findOrFail($this->baid($request));
+        if ($titles->checkLastSong($player, $request->boolean('credit_end'))) {
+            // What it unlocked can be worn at once.
+            WdbProfileChanged::dispatch($player);
+        }
+
+        return response()->json(['rewards' => $unlocks->pending($player->refresh(), nijiiro: true)]);
+    }
+
+    /**
      * Nijiiro's AI battle rewards on the player's one profile: the win count up to which the game handed them out, and
      * the title or costume put on from them (into a preset, worn from then on). What is not the player's to wear is
      * refused and named: a win counts once its replay is verified, so the game asks again later.
