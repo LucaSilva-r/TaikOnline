@@ -104,7 +104,9 @@ Use your own legitimately obtained files. Select another Gen3 release's game dat
 
 Select a Nijiiro installation. It gets its own **Nijiiro** library; several installations merge into it, the newest version of a song first.
 
-Waddamburo supports Nijiiro **up to version 39**. Newer versions, including the one in arcades, are not supported and will not be. An installation with newer songs added to it is refused too.
+Waddamburo is tested with Nijiiro **version 39**. Other versions load too, but may miss songs or screens.
+
+To use Nijiiro's own screens as well, choose **Taiko Nijiiro** in **Settings → General → Frontend**. Song Select then lists your other libraries in folders of their own. Green is not needed for it.
 
 Nijiiro music needs **vgmstream-cli**, obtained separately from its [official releases](https://github.com/vgmstream/vgmstream/releases). Put it beside Waddamburo, in USRDIR, or in a **vgmstream** subfolder of either; a vgmstream-cli on your PATH works too. A song is decoded the first time it plays and kept in compressed form in the cache afterwards, so later plays start quickly.
 

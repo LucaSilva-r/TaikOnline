@@ -62,15 +62,14 @@ While Exclusive or ASIO output is running, Exclusive Period and ASIO Buffer also
 
 **F11** switches between windowed and fullscreen display. **Settings → Display** includes borderless or exclusive fullscreen, resolution, refresh rate, VSync, a frame limit, and the graphics options. The frame limit applies to windowed and borderless modes.
 
-Upscaling offers three levels:
+Two settings decide how sharp the picture is and how much work it takes:
 
-- **Off:** render the game at 720p and scale to the screen; the lightest option.
-- **Don-chan & Text:** render those elements at the display resolution.
-- **Everything:** also upscale game textures on this PC and keep the results in a cache.
+- **Render Resolution:** what the game is drawn at, from 360p to the screen's own resolution, scaled to the screen. Don-chan and text follow it. Lower is lighter.
+- **Upscale Textures:** the game's textures upscaled on this PC and kept in a cache. It does nothing at 720p or less. Nijiiro has its own setting, which does nothing at 1080p or less.
 
-Resolution affects which upscaled texture sizes load for subsequent screens. **Background Upscaling** chooses how much CPU work to use while outside songs. **Bake All Textures** processes the cache ahead of time; stopping keeps completed work.
+**Texture Filtering (Nijiiro)** shows Nijiiro's art as sharp pixels, as the arcade does, or smoothed. Auto keeps it sharp at 1080p only. **Background Upscaling** chooses how much CPU work to use while outside songs. **Bake All Textures** processes the cache ahead of time; stopping keeps completed work.
 
-For a weak PC, start with Upscaling Off, a lower resolution, and a practical frame limit. Change one setting at a time. For a reportable performance problem, use **Record Performance** or **Run Benchmark** and include the generated report; the benchmark restarts into a roughly five-minute run before returning to normal startup.
+For a weak PC, start with Upscale Textures off, a Render Resolution of 720p or less, and a practical frame limit. Change one setting at a time. For a reportable performance problem, use **Record Performance** or **Run Benchmark** and include the generated report; the benchmark restarts into a roughly five-minute run before returning to normal startup.
 
 ## Background videos
 

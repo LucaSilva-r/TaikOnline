@@ -56,7 +56,7 @@ For modcharts, check the selected course and the save filename in **File**. Impo
 
 ## Performance and logs
 
-Lower upscaling and resolution first if drawing is slow. **Settings → Record Performance** writes measurements until disabled or the game closes. **Run Benchmark** produces a longer report through its own restart workflow.
+Lower **Render Resolution** and turn **Upscale Textures** off first if drawing is slow. **Settings → Record Performance** writes measurements until disabled or the game closes. **Run Benchmark** produces a longer report through its own restart workflow.
 
 Session logs are in **USRDIR/waddamburo/logs/latest.log**; the previous session is **previous.log**. Include the game version, operating system, Home or Arcade mode, affected song library type, steps to reproduce, and relevant error text when opening an issue on the [Waddamburo issue tracker](https://github.com/LucaSilva-r/Waddamburo-public/issues).
 
