@@ -108,19 +108,36 @@ Use your own legitimately obtained files. Select another Gen3 release's game dat
 
 ## Nijiiro
 
-Select a Nijiiro installation. It gets its own **Nijiiro** library; several installations merge into it, the newest version of a song first.
+Waddamburo can use the songs of your own copy of Nijiiro, its screens, or both. Green is not needed. The songs get their own **Nijiiro** library.
 
-Waddamburo is tested with Nijiiro **version 39**. Other versions load too, but may miss songs or screens.
+**Version 39** has the screens Waddamburo needs. Older versions, such as 0.4 and 0.8, can only add their songs. Later versions may miss songs or screens.
 
-To use Nijiiro's own screens as well, choose **Taiko Nijiiro** in **Settings → General → Frontend**: Song Select, songs, Dan Dojo, AI battle and results, for one or two players. At home, Song Select then lists your other libraries in folders of their own. Green is not needed for it.
+### Import it
 
-Nijiiro music needs **vgmstream-cli**, obtained separately from its [official releases](https://github.com/vgmstream/vgmstream/releases). Put it beside Waddamburo, in USRDIR, or in a **vgmstream** subfolder of either; a vgmstream-cli on your PATH works too. A song is decoded the first time it plays and kept in compressed form in the cache afterwards, so later plays start quickly.
+1. Open **Settings → General → Import Taiko Nijiiro**. The game restarts into the import.
+2. Choose your own dump:
+   - **On a PC**, the unpacked folder, the one with **Data** inside. It is used where it is and never changed, so keep it there.
+   - **On Android, iPhone or iPad**, one zip, 7z or rar file. Don't extract it first. Waddamburo makes its own copy: about 2 GB, or 6 GB with the songs.
+   - **On the Switch**, the unpacked folder on the SD card. It is used where it is.
+3. If the dump is encrypted, enter its **Data key**: 64 characters, pasted or typed. The **Chart key** is only needed for the game's songs. Waddamburo has no keys to give and can't help you find them.
+4. Choose what to add. **Use its screens** switches to Nijiiro's menus and gameplay. **Add the game's songs** is off at first; without it you play your own TJA and osu! songs on Nijiiro's screens.
+5. Choose **Start the import** and keep Waddamburo open. On a phone it can take ten minutes or more.
 
-Installations with encrypted data also need their decryption keys in **USRDIR/waddamburo/config.cfg**: set `nijiiro_datatable_key` and `nijiiro_fumen_key`, then add the installation again. Without them, or without vgmstream-cli, the installation is left out and its row says why.
+The import checks that everything is there before it changes anything. If something is missing, damaged or locked, it says what, and the game stays as it was. If you cancel, the next try continues with the same file.
+
+On a phone, the last page offers to **delete the dump** to free the space. You need the file again to import again or to add the songs later.
+
+### Afterwards
+
+Switch screens at any time in **Settings → General → Frontend**. On Nijiiro's screens, Song Select lists your other libraries in folders of their own. **Settings → Libraries → Nijiiro Songs** hides or shows the game's own songs.
+
+If you have several installations on a PC, add the others with **Settings → Libraries → Add a Release or Nijiiro**. They merge into one library, the newest version of a song first, and older ones fill in what the newest lacks.
+
+Nijiiro's music needs no extra programs: earlier versions of Waddamburo asked for vgmstream-cli, which you can delete.
 
 ## Wii and Wii U
 
-The Wii and Wii U releases each get their own library, **WII** and **WII U**, with genre folders inside. All five Wii releases (the 2008 disc, ドドーンと2代目!, みんなでパーティ☆3代目!, 決定版, and 超ごうか版) and all three Wii U releases (Wii Uば～じょん!, 特盛り!, and あつめて★ともだち大作戦!) are supported. Their music plays with the built-in decoder: no vgmstream-cli needed.
+The Wii and Wii U releases each get their own library, **WII** and **WII U**, with genre folders inside. All five Wii releases (the 2008 disc, ドドーンと2代目!, みんなでパーティ☆3代目!, 決定版, and 超ごうか版) and all three Wii U releases (Wii Uば～じょん!, 特盛り!, and あつめて★ともだち大作戦!) are supported. Their music needs no extra programs.
 
 **Wii:** extract the disc you own and select the extraction's folder. Any of these layouts works:
 

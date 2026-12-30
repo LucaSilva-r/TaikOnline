@@ -20,7 +20,12 @@ For TJA, verify the course declaration, positive BPM, and WAVE filename. Audio p
 
 For osu!lazer or osu!stable, check the install was found (a green row) or select its folder, and check the beatmap is native osu!taiko. Close osu! while retrying the scan.
 
-For Nijiiro, install vgmstream-cli and, for encrypted installations, set the decryption keys in config.cfg; both are described in [Songs and libraries](song-libraries).
+For Nijiiro, open **Settings → General → Import Taiko Nijiiro** and run the import again: it says what is missing. See [Nijiiro](song-libraries#nijiiro). The usual reasons:
+
+- **The data key doesn't open this dump:** check that you entered the whole key and that the dump is version 39.
+- **The dump is an older version:** 0.4 and 0.8 can add their songs, but have no screens Waddamburo can use.
+- **The dump is incomplete or can't be read:** the copy or download may not have finished. Copy the file again.
+- **Not enough free space:** the message says how much is needed.
 
 For Wii, select the extraction that contains **files**, **game-1/files**, or **DATA/files**. For Wii U, select the game's **[Game]** folder in the decrypted Cemu layout, not the update or DLC folder; DLC songs appear when the DLC folder sits next to it. A song with the same charts on several discs of one platform is listed once, from the newest disc.
 
@@ -30,7 +35,7 @@ In **Settings → Sound → Advanced Audio**, raise the buffer for your output m
 
 No sound at all: check **Output Device** (an unplugged device falls back to the system default, and the game shows a notice), the ASIO driver and output pair, Master and Music volumes, and whether Mute in Background is active. In Exclusive mode, other programs are silent while the game runs; that is expected.
 
-A warning that song audio could not keep up means the play was stopped; include the session log if it repeats. The first play of a Nijiiro song decodes it with vgmstream-cli and can take a moment; later plays use the cached copy.
+A warning that song audio could not keep up means the play was stopped; include the session log if it repeats.
 
 For consistent early or late timing, use [Settings and timing](settings-and-timing). For one hit registering twice, check the drum and then try a small Drum Debounce value. Increasing debounce too far also suppresses valid fast hits.
 

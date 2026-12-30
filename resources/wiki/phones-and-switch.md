@@ -13,9 +13,9 @@ If an import goes wrong, the setup says why and writes a report in `Waddamburo/l
 
 The game keeps everything in its own folder, `Android/data/org.waddamburo.game/files`: **Green** (the game files), **Custom Songs** (your TJA library), the official song libraries (**Arcade**, **Wii**, **Wii U**), **Received** (libraries synced from your PC; don't edit it), and **Waddamburo** (`config.cfg`, logs and screenshots). No storage permission is needed.
 
-Since Android 11 most file managers can't open `Android/data`. Use **Game Files** in the pause menu outside songs (title screen, Song Select): it opens the folder in the system's file screen. The folder also appears as a **Waddamburo** location in any app's file picker. From a PC, connect the phone by USB and copy files in with the file manager.
+Since Android 11 most file managers can't open `Android/data`. Use **Settings → General → Game Files**: it opens the folder in the system's file screen. The folder also appears as a **Waddamburo** location in any app's file picker. From a PC, connect the phone by USB and copy files in with the file manager.
 
-Phones have no **Libraries** page: libraries arrive by [sync from your PC](#sync-songs-from-your-pc), Nijiiro included (its audio is converted on the PC), or by copying them into the folders above.
+Phones have no **Libraries** page: libraries arrive by [sync from your PC](#sync-songs-from-your-pc), or by copying them into the folders above. Your own copy of Nijiiro has [its own import](song-libraries#nijiiro), which works without a PC.
 
 ### Touch drum
 
@@ -39,7 +39,7 @@ Phones vary a lot. If a phone stutters, turn the [background videos](settings-an
 
 **Waddamburo.ipa** needs iOS 15 or later. It is not on the App Store: you install it with a sideloading tool such as AltStore or SideStore, which signs it with your own Apple ID. With a free Apple ID the tool has to renew the app every 7 days. Update by installing the new file over the old one; deleting the app deletes its songs and scores.
 
-The game's folders are in the **Files** app, under **Waddamburo**: put TJA songs in **Custom Songs**, one folder per category. To use your own copy of Green, choose **Settings → General → Import Taiko Green** and receive it [from your PC](#sync-songs-from-your-pc).
+The game's folders are in the **Files** app, under **Waddamburo**: put TJA songs in **Custom Songs**, one folder per category. To use your own copy of Green, choose **Settings → General → Import Taiko Green** and receive it [from your PC](#sync-songs-from-your-pc). Your own copy of Nijiiro can be [imported](song-libraries#nijiiro) from a file on the device.
 
 The [touch drum](#touch-drum) and the [performance advice](#performance-on-phones) are the same as on Android.
 
@@ -73,7 +73,8 @@ In menus, **A** confirms and **B** goes back. Rebind them in **Settings → Cont
 ### On the Switch
 
 - Background videos up to 1080p60 play on the console's video hardware.
-- Libraries come by [sync from your PC](#sync-songs-from-your-pc) (Nijiiro included: its audio is converted on the PC) or copied to the SD card and added in **Settings → Libraries**.
+- Libraries come by [sync from your PC](#sync-songs-from-your-pc), or copied to the SD card and added in **Settings → Libraries**.
+- To use your own copy of Nijiiro, copy its unpacked folder to the SD card (for example `/switch/taiko/Nijiiro`) and [import it](song-libraries#import-it). It has over 20,000 small files: copying them with the card in a PC is much faster than over the network.
 - The Switch build is distributed under the GPL (its FFmpeg build includes GPL hardware decoding); the other builds are not affected.
 
 ## Sync songs from your PC
