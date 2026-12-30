@@ -1,6 +1,6 @@
 A skin is the look of Waddamburo's own screens: menus, Song Select, gameplay and results. You can switch between skins, change their options, install skins made by others, and make your own.
 
-Skins belong to the **Waddamburo** frontend (**Settings → General → Frontend**). Green and Nijiiro use their own screens; Green has its own [gameplay visuals](settings-and-timing#greens-gameplay-visuals) and [layouts](layout-editor).
+Skins belong to the **Waddamburo** frontend (**Settings → General → Frontend**). Green and Nijiiro use their own screens; they have their own [gameplay visuals](settings-and-timing#gameplay-visuals) and [layouts](layout-editor).
 
 ## Choose a skin
 

@@ -57,7 +57,7 @@ For room-specific failures, see [Accounts and online play](online-play). Check t
 
 ## The editor is missing or a layout does not apply
 
-**F8** requires a local single-player Home song. **Escape → Layouts** supports ordinary local one- or two-player Home songs on Green's screens; on Waddamburo's own, use **Settings → Skin**. Neither editor opens during Arcade, online matches, Dan courses, demos, or Waiwai.
+**F8** requires a local single-player Home song. **Escape → Layouts** supports ordinary local one- or two-player Home songs on Green's and Nijiiro's screens; on Waddamburo's own, use **Settings → Skin**. Neither editor opens during Arcade, online matches, Dan courses, demos, or Waiwai.
 
 One- and two-player layout selections are separate. Check the matching Layouts menu and choose **Use**. A chart's authored drawing effects normally replace a regular layout; 4:3 layouts have a special fitting rule. See [Layout editor](layout-editor).
 

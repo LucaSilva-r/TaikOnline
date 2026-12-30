@@ -86,7 +86,7 @@ A phone or Switch can mirror song libraries from Waddamburo on your PC over your
 3. On the phone or Switch, open the PC under **Sync Songs**, turn on the libraries you want, and choose **Sync Now**. You can keep playing while it runs (**Continue in the Background**).
 4. Restart the game when it says Done to see the changes.
 
-Turn on **Gameplay Layouts** in the same list to bring over your [layouts](layout-editor) for Green. The editor itself is PC only.
+Turn on **Gameplay Layouts** in the same list to bring over your [layouts](layout-editor) for Green and Nijiiro. Update Waddamburo on both devices first. The editor itself is PC only.
 
 A library the device can't use is marked **can't take it**. Sync is a true mirror: songs removed on the PC are removed on the device at the next sync, and turning a library off removes it after asking. A sync that would remove more than half of a library asks first. Nijiiro audio is converted on the PC before it is sent.
 

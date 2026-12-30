@@ -77,7 +77,7 @@ BGMOVIERECT:309,348,662,372
 MOVIEOFFSET:0
 ```
 
-Players choose how videos show in **Background Video**, under **Settings → Gameplay** (Waddamburo's own skin) or **Settings → Gameplay visuals** (Green):
+Players choose how videos show in **Background Video**, under **Settings → Gameplay** (Waddamburo's own skin) or **Settings → Gameplay visuals** (Green and Nijiiro):
 
 | Setting | What it does |
 | --- | --- |

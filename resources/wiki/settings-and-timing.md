@@ -10,7 +10,7 @@ In Home mode, open **Escape → Settings**. Rims or arrow keys move through the 
 | Sound | Volumes, panning, and Advanced Audio |
 | Display | Fullscreen, resolution, VSync, frame limit, interface size, scaling, performance |
 | Skin | Waddamburo's own screens: the [skin](skins) and its options |
-| Gameplay visuals | Green's screens: effects, gameplay skin, background videos and lyrics |
+| Gameplay visuals | Green's and Nijiiro's screens: effects, gameplay skin, background videos and lyrics |
 | Libraries | Your song folders and the cache |
 | Network | Uploads, Discord status, paired devices, server |
 
@@ -93,13 +93,13 @@ For a weak PC, start with Upscale Textures off, a Render Resolution of 720p or l
 
 ## Background videos
 
-The **Background Video** page is under **Settings → Gameplay** with Waddamburo's own skin, and under **Settings → Gameplay visuals** on Green. **Background Video** shows a chart's video on the whole screen (**On**), only below the lane in single player (**Under the lane**), or never (**Off**). **Video Dim** darkens it so the notes stay readable, and **Video Frame Rate** caps it at 30 or 60 frames a second (30 is lighter). See [Background videos](song-libraries#background-videos) for making charts with videos.
+The **Background Video** page is under **Settings → Gameplay** with Waddamburo's own skin, and under **Settings → Gameplay visuals** on Green and Nijiiro. **Background Video** shows a chart's video on the whole screen (**On**), only below the lane in single player (**Under the lane**), or never (**Off**). **Video Dim** darkens it so the notes stay readable, and **Video Frame Rate** caps it at 30 or 60 frames a second (30 is lighter). See [Background videos](song-libraries#background-videos) for making charts with videos.
 
 On a weak device, turn videos off or keep the 30 fps cap first. Don-chan's 3D rendering resolution is set by `don_resolution` in config.cfg, in percent (25 to 100; 60 on phones, 100 elsewhere): lower it if Don-chan's screens are slow.
 
-## Green's gameplay visuals
+## Gameplay visuals
 
-With Green's screens, **Settings → Gameplay visuals → Preset** chooses how much moves around the lane:
+With Green's or Nijiiro's screens, **Settings → Gameplay visuals → Preset** chooses how much moves around the lane:
 
 - **Full:** everything, as in the original.
 - **Simple:** hides hit bursts, flying notes and the Good judgement.
