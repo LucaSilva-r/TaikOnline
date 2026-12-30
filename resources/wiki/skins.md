@@ -21,7 +21,7 @@ Most apply from the next song. Other skins can have other options.
 ## Install a skin
 
 1. Close the game.
-2. Extract the skin so that **USRDIR/waddamburo/skins/(folder name)/skin.json** exists. If the zip has one folder inside another, move the inner one.
+2. Extract the skin so that **waddamburo/skins/(folder name)/skin.json** exists. If the zip has one folder inside another, move the inner one.
 3. Start the game and choose it in **Settings → Skin**.
 
 Skins contain scripts that run inside the game. Install skins from people you trust.

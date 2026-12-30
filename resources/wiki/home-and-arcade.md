@@ -19,7 +19,7 @@ The **Arcade Timer & Song Number** display option in Home mode changes the HUD. 
 
 Choose **Settings → General → Game Mode**. The game restarts in the other mode. It is also in the service menu, to go back.
 
-You can set it in a file instead: close the game, open **USRDIR/waddamburo/config.cfg**, and set:
+You can set it in a file instead: close the game, open **waddamburo/config.cfg**, and set:
 
 ```ini
 mode = home

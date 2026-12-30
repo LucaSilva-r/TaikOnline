@@ -6,7 +6,7 @@ Open **Escape → Settings → Libraries**. Follow the restart prompt after a ch
 
 | Row              | What to select                                                         | What appears                                       |
 | ---------------- | ---------------------------------------------------------------------- | -------------------------------------------------- |
-| Custom TJA Songs | Your TJA library folder (default **USRDIR/custom_songs**)              | Supported TJA charts and their referenced audio    |
+| Custom TJA Songs | Your TJA library folder (default **custom_songs**, next to Waddamburo)              | Supported TJA charts and their referenced audio    |
 | osu!lazer Songs  | Your osu!lazer data folder; the default install is found by itself     | Native osu!taiko beatmaps                          |
 | osu!stable Songs | Your osu! install (the folder with osu!.db); found by itself too       | Native osu!taiko beatmaps, as a library of its own |
 | Add a Release or Nijiiro | Another arcade release, a Nijiiro installation, or a Wii or Wii U game | Their songs, in their own libraries (see below)    |
@@ -21,15 +21,14 @@ The first start after adding a large library takes longer while the song cache i
 
 ## Organise TJA songs
 
-The default custom library is **USRDIR/custom_songs**. You can create subfolders for categories:
+The default custom library is **custom_songs**, next to Waddamburo. You can create subfolders for categories:
 
 ```text
-USRDIR/
-  custom_songs/
-    My songs/
-      Example/
-        Example.tja
-        Example.ogg
+custom_songs/
+  My songs/
+    Example/
+      Example.tja
+      Example.ogg
 ```
 
 The TJA should reference its audio with a relative path, such as `WAVE:Example.ogg`. Both the chart and audio must stay inside the selected library. For nested charts, the first folder below the library root becomes the category. Root-level charts use their GENRE header, or Uncategorized.

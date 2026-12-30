@@ -67,7 +67,7 @@ For modcharts, check the selected course and the save filename in **File**. Impo
 
 Lower **Render Resolution** and turn **Upscale Textures** off first if drawing is slow. **Settings → Display → Performance → Record Performance** writes measurements until disabled or the game closes. **Run Benchmark** produces a longer report through its own restart workflow.
 
-Session logs are in **USRDIR/waddamburo/logs/latest.log**; the previous session is **previous.log**. Include the game version, operating system, Home or Arcade mode, affected song library type, steps to reproduce, and relevant error text when opening an issue on the [Waddamburo issue tracker](https://github.com/LucaSilva-r/Waddamburo-public/issues).
+Session logs are in **waddamburo/logs/latest.log**; the previous session is **previous.log**. Include the game version, operating system, Home or Arcade mode, affected song library type, steps to reproduce, and relevant error text when opening an issue on the [Waddamburo issue tracker](https://github.com/LucaSilva-r/Waddamburo-public/issues).
 
 Review logs before sharing them, and remove personal paths or account information. Do not attach original game files, commercial fonts, accounts.json, cabinet tokens, or your local score database to a public report.
 
