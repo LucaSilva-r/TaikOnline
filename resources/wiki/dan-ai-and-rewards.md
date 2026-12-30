@@ -1,4 +1,4 @@
-Besides normal play, Waddamburo has Green's Dan Dojo and AI battle, your own dan courses, and Green's rewards: Don Medals, the reward shop and titles.
+Besides normal play, Waddamburo has a Dan Dojo with your own courses and, with the screens of your own copy of Green or Nijiiro, AI battle and rewards. Don Medals, the reward shop and events are Green's; the Katsu Shop, titles and costumes belong to your TaikOnline Don-chan, one for both games.
 
 ## Dan Dojo
 
@@ -10,7 +10,9 @@ A course whose songs are not all in your libraries is shown locked. Signed-in re
 
 ## Your own dan courses
 
-You can build your own dan series from any songs in your libraries. Every `.json` file in the **Dani** folder of your TJA library (`custom_songs/Dani` by default) is one series; it appears in the Dan Dojo folder after the official series. Changes are read when the game starts.
+You can build your own dan series from any songs in your libraries. There are two ways: a `.json` file that lists songs you have, described here, or [one TJA file](#a-dan-course-in-one-tja) that holds the whole course.
+
+Every `.json` file in the **Dani** folder of your TJA library (`custom_songs/Dani` by default) is one series; it appears in the Dan Dojo folder after the official series. Changes are read when the game starts.
 
 The game writes two files into that folder at every start: **README.txt**, the full reference, and **Example.json.txt**. Copy the example, rename the copy to something like `My Dojo.json`, and edit it in any text editor. Comments (`// ...`) and trailing commas are allowed.
 
@@ -94,11 +96,25 @@ The course panels have room for three requirements. With more, the soul gauge is
 
 A course's results belong to its exact content: changing its songs or requirements makes it a new course, and its board starts again with no result. A file the game cannot read is skipped; `waddamburo/logs/latest.log` says why, on lines starting with `Custom dan:`.
 
+### A dan course in one TJA
+
+Put a TJA with `COURSE:Dan` (or `COURSE:6`), and its audio, anywhere in your TJA library. Restart and open **Dan Dojo → TJA**: each file is one course, named by its title. Its charts stay out of the normal folders and search, and missing audio locks the course.
+
+These courses are local and unranked too. Editing the file resets its best result. A file with a requirement the game doesn't know is skipped.
+
 ## AI battle
 
 Choose **AI battle** on the mode select to play against Green's AI Don-chan, song by song. You win a song by beating the AI on more of its sections. Wins and rank points raise your AI battle rank; the farewell screen at the end shows your rank, the points to the next rank and the wins to the next reward.
 
 The AI plays perfectly until your first OK or Bad. It learns your timing from your own replays, so it plays like you.
+
+### Rank 10+
+
+At Rank 10, winning is no longer enough. Open the **課題曲** folder and choose an **Oni** or **Ura** chart from it. Clear the chart and win the battle to earn one point, plus one more for your first win on that chart.
+
+The list is shared by everyone on TaikOnline; the folder shows the songs you have. Only charts picked **from this folder** count: the same chart from a genre folder earns nothing.
+
+### Your progress
 
 Your AI battle progress comes from your saved plays. Signed in, battles upload to TaikOnline (offline battles too, when the account reconnects) and the server checks each one by replaying it.
 
@@ -124,7 +140,7 @@ Every card play on a credit also earns **Katsu Medals**: 100 a credit. They neve
 - **Title parts gacha:** a banner for each title gacha Green's predecessors ran, all of them available. A pull costs 20 Katsu Medals and gives one part of that banner; pull 1 or 5 at a time. You can draw a part you already own (no refund).
 - **Title builder:** on the same page (Titles), or on your TaikOnline Don-chan page, join two parts with a connector (part + connector + part) into a title of your own, as on Donder Hiroba.
 
-The same screen changes Don-chan's costumes, colours and presets, and makes your profile picture (pose, face, turn, puchi chara), saved to your TaikOnline account.
+You can also change Don-chan's costume from the pause menu in Song Select. The same screen changes Don-chan's costumes, colours and presets, and makes your profile picture (pose, face, turn, puchi chara), saved to your TaikOnline account.
 
 ## Events
 

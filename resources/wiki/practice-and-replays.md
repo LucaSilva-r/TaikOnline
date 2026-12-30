@@ -2,9 +2,15 @@ Replays let you watch recorded inputs; practice lets you play a selected section
 
 ## Open a replay
 
-In local single-player Song Select, highlight a song and press **L**. Use Left and Right to select the course and Up and Down to select a play. **Q** switches between the leaderboard and your own plays; Enter watches the selected replay.
+In local single-player Song Select, highlight a song and press **L**. Use Left and Right to select the course and Up and Down to select a play. **Q** switches between the leaderboard and your own plays; Enter opens the selected replay.
 
 Your own list can include failed attempts kept only on this PC. Online replays need a reachable server; the matching chart must be available in your library. The browser is unavailable in local two-player, duet, and Waiwai flows.
+
+A replay recorded on another version of a chart can't be played over the notes you have; the list says so.
+
+## Challenge a replay
+
+Open an eligible solo score and choose **Challenge** instead of **Watch**. You play on your usual side against the recorded performance on the other lane, with the scoring mode it was played in. The recorded player's hits are silent, so you hear your own.
 
 ## Playback controls
 
@@ -19,7 +25,7 @@ Your own list can include failed attempts kept only on this PC. Online replays n
 
 Button bindings can change these defaults. Read the hints shown above playback when using a custom keyboard or controller setup.
 
-Turning on **Settings → Auto Play** starts songs as a controllable playback session. You can pause, seek, change speed, and enter practice from there too. Auto Play does not save scores.
+Turning on **Settings → Gameplay → Auto Play** starts songs as a controllable playback session. You can pause, seek, change speed, and enter practice from there too. Auto Play does not save scores.
 
 ## Practise a section
 

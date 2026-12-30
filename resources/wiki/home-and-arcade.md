@@ -1,4 +1,4 @@
-Home and Arcade are two play modes in the same engine. Choose Home for normal PC play and its customisation tools. Choose Arcade for a cabinet's credit, entry, and service-menu flow.
+Home and Arcade are two play modes in the same engine. Arcade needs the screens of your own copy of Green or Nijiiro; Waddamburo's own screens are Home only. Choose Home for normal PC play and its customisation tools. Choose Arcade for a cabinet's credit, entry, and service-menu flow.
 
 ## Compare the modes
 
@@ -8,7 +8,7 @@ Home and Arcade are two play modes in the same engine. Choose Home for normal PC
 | Escape                      | Pause or open the Home menu                                                | Test switch: stops the game and opens the service menu |
 | Player login                | Remembered accounts, Guest, or Join with code                              | Card or cabinet pairing for the upcoming credit        |
 | Online credentials          | Each player's account token                                                | An operator-issued cabinet token                       |
-| Extra song libraries        | TJA, osu!lazer, osu!stable, other arcade releases, Nijiiro, Wii, and Wii U | The game's own songs only                              |
+| Extra song libraries        | TJA, osu!lazer, osu!stable, other arcade releases, Nijiiro, Wii, and Wii U | The game's own songs; the operator can add the others  |
 | Online rooms                | Quick Play, public rooms, and joining by code                              | Unavailable                                            |
 | Layouts and editing         | Named layouts and local editing tools                                      | Player layouts and editors are unavailable             |
 | Practice and replay browser | Available in the supported local single-player flow                        | Unavailable                                            |
@@ -17,7 +17,9 @@ The **Arcade Timer & Song Number** display option in Home mode changes the HUD. 
 
 ## Switch modes
 
-Close the game, open **USRDIR/waddamburo/config.cfg**, and set:
+Choose **Settings → General → Game Mode**. The game restarts in the other mode. It is also in the service menu, to go back.
+
+You can set it in a file instead: close the game, open **USRDIR/waddamburo/config.cfg**, and set:
 
 ```ini
 mode = home
@@ -29,7 +31,7 @@ or:
 mode = arcade
 ```
 
-Start Waddamburo again. Settings are saved in the same configuration file, but some features apply only in one mode.
+Settings are saved in the same configuration file, but some features apply only in one mode.
 
 ## Home online accounts
 
@@ -43,9 +45,15 @@ Home stores Guest plays locally, but does not upload them to an account. Playing
 
 Arcade online play needs both the server setting and a valid **cabinet token issued by a TaikOnline administrator**. Changing `mode` alone does not register a cabinet. Operators obtain a token through TaikOnline's Waddamburo cabinet administration and configure `cabinet_token` in config.cfg. Keep that token private.
 
-While the attract loop is accepting players, an online cabinet displays a pairing code. Sign in on TaikOnline, open **Play**, enter that code, and wait for your name to appear on the cabinet. Start the next credit promptly: pairing is temporary and is consumed for that credit. A supported card reader can provide the player identity instead.
+While the attract loop is accepting players, an online cabinet displays a pairing code. Sign in on TaikOnline, open **Play**, enter that code, and wait for your name to appear on the cabinet. Start the next credit promptly: pairing is temporary and is consumed for that credit. A [card reader](#card-readers) can provide the player identity instead.
 
 The cabinet sends eligible results using its cabinet credentials; players do not leave remembered Home logins on it. This is separate from Home's online rooms: a registered Arcade cabinet does not gain Quick Play or peer-to-peer matches.
+
+## Card readers
+
+Desktop cabinets can use a serial **BANAPASSPORT** reader. Choose its port in **Coins & Cards → Cards & Pairing → Card Reader**. A tap logs Player 1 in.
+
+It reads Amusement IC cards, older Banapassports, FeliCa cards and compatible Type A cards, including Suica in Apple Wallet's Express Mode. On the same page the operator can turn **Pairing Code** and **Card Linking** on or off. With linking on, a new card is linked to a TaikOnline account once and logs in at once from then on.
 
 ## Credits and the test switch
 

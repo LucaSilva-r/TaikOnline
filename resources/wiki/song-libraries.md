@@ -1,21 +1,21 @@
-Your base installation supplies the game's scenes and songs. In Home mode, you can add more song libraries without replacing the base game data. Each library gets its own folder in Song Select, with genre folders inside.
+Waddamburo comes without songs: you add your own. Each library gets its own folder in Song Select, with genre folders inside, and works with every frontend. If you use your own copy of Green, its songs are there too.
 
 ## Add a library
 
-Open **Escape → Settings → Song Libraries**. Follow the restart prompt after a change so the game can scan the new selection. Keep the source files available while playing: adding a folder does not copy its library into Waddamburo.
+Open **Escape → Settings → Libraries**. Follow the restart prompt after a change so the game can scan the new selection. Keep the source files available while playing: adding a folder does not copy its library into Waddamburo.
 
 | Row              | What to select                                                         | What appears                                       |
 | ---------------- | ---------------------------------------------------------------------- | -------------------------------------------------- |
 | Custom TJA Songs | Your TJA library folder (default **USRDIR/custom_songs**)              | Supported TJA charts and their referenced audio    |
 | osu!lazer Songs  | Your osu!lazer data folder; the default install is found by itself     | Native osu!taiko beatmaps                          |
 | osu!stable Songs | Your osu! install (the folder with osu!.db); found by itself too       | Native osu!taiko beatmaps, as a library of its own |
-| Official Songs   | Another arcade release, a Nijiiro installation, or a Wii or Wii U game | Their songs, in their own libraries (see below)    |
+| Add a Release or Nijiiro | Another arcade release, a Nijiiro installation, or a Wii or Wii U game | Their songs, in their own libraries (see below)    |
 
 A green osu! row means the install was found automatically; Enter picks another folder. A red row means the library was left out at the last start; its hint gives the reason.
 
-**Official Songs** is split into three pages so long lists stay readable: **Arcade releases**, **Wii / Wii U**, and **Nijiiro**. Each page lists its folders (Enter removes one) and has **Add a release or Nijiiro**, which accepts any of the three kinds and files it on the right page.
+**Add a Release or Nijiiro** accepts any official game and files it on the right page: **Arcade Releases**, **Wii / Wii U**, or **Nijiiro**. Each page lists its folders; Enter removes one.
 
-Extra libraries are a Home feature. Arcade mode plays the game's own songs only, as the cabinet does.
+Phones have no Libraries page: see [Phones and Nintendo Switch](phones-and-switch#your-files-on-the-phone). In Arcade mode only the game's own songs show, as on a cabinet, unless the operator turns on **Libraries → Other Libraries**.
 
 The first start after adding a large library takes longer while the song cache is built. Later starts reuse it, and the game checks the libraries for changes in the background after starting.
 
@@ -78,27 +78,33 @@ BGMOVIERECT:309,348,662,372
 MOVIEOFFSET:0
 ```
 
-Players choose how videos show in **Settings → Game Options**:
+Players choose how videos show in **Background Video**, under **Settings → Gameplay** (Waddamburo's own skin) or **Settings → Gameplay visuals** (Green):
 
 | Setting | What it does |
 | --- | --- |
 | Background Video | **On**: over the backgrounds, the whole 16:9 screen. **Under the lane** (single player): only the area below the lane, so the top keeps the game's own animations. **Off**: no videos. A chart's `BGMOVIERECT` box applies in both On modes. |
+| Scaling | How a video that is not 16:9 fills the screen: Cover, Fit or Stretch. |
+| Bottom lane, lane and UI opacity | Solo songs with a full-screen video: moves the lane to the bottom and makes its background and the score display see-through. Notes and judgements stay visible. |
 | Video Dim | Darkens the video so the notes stay easy to read (20% by default). |
 | Video Frame Rate | The most frames a second a video shows: 30 (default) halves the decoding work, for slower devices; 60 for smooth video on a fast PC. |
 
 Big videos cost CPU. For charts you share, 720p or 1080p at 30 or 60 fps in H.264 (MP4) plays well on PCs and the Switch; phones may need videos off. OpenTaiko's switching `BGA` videos and `BGIMAGE` are not read.
 
+## Lyrics
+
+A TJA with `#LYRIC` lines, or with a lyrics file (`.lrc`) next to it, shows its lyrics while the song plays. Turn them on or off, and change their place, size, outline colour and background, on the **Lyrics** page beside **Background Video** in the settings. A sample line shows the look as you change it.
+
 ## Browse osu! songs
 
 osu!lazer and osu!stable are separate libraries. Only native osu!taiko beatmaps are listed; standard, catch, and mania maps are left out. Close osu! while troubleshooting a scan so its library is not changing underneath it.
 
-Waddamburo uses Easy, Normal, Hard, and Oni as slots for osu! difficulties in star order. More than four charts produce additional song entries. Those slot names do not turn the beatmaps into the equivalent arcade difficulties: osu! charts use Oni judgement windows regardless of the displayed slot.
+Waddamburo uses Easy, Normal, Hard, and Oni as slots for osu! difficulties in star order. A set shows as one song; when it has more than four charts, you page through them on the course select. Those slot names do not turn the beatmaps into the equivalent arcade difficulties: osu! charts use Oni judgement windows regardless of the displayed slot.
 
 The library's **Group** and **Sort** folders change how songs are organised: open one and pick a grouping (or a sort order) from the folder, like a dan series. Collections are available as a grouping option.
 
 ## Other arcade releases
 
-Use your own legitimately obtained files. Select another Gen3 release's game data: its game folder, USRDIR, or USRDIR/data. Its songs join the game's own library, and the Green base data still supplies the scenes. When several releases have a song, the newest release's version is the one listed and played.
+Use your own legitimately obtained files. Select another Gen3 release's game data: its game folder, USRDIR, or USRDIR/data. Its songs join the game's own library, and your frontend still supplies the screens. When several releases have a song, the newest release's version is the one listed and played.
 
 ## Nijiiro
 
@@ -106,7 +112,7 @@ Select a Nijiiro installation. It gets its own **Nijiiro** library; several inst
 
 Waddamburo is tested with Nijiiro **version 39**. Other versions load too, but may miss songs or screens.
 
-To use Nijiiro's own screens as well, choose **Taiko Nijiiro** in **Settings → General → Frontend**. Song Select then lists your other libraries in folders of their own. Green is not needed for it.
+To use Nijiiro's own screens as well, choose **Taiko Nijiiro** in **Settings → General → Frontend**: Song Select, songs, Dan Dojo, AI battle and results, for one or two players. At home, Song Select then lists your other libraries in folders of their own. Green is not needed for it.
 
 Nijiiro music needs **vgmstream-cli**, obtained separately from its [official releases](https://github.com/vgmstream/vgmstream/releases). Put it beside Waddamburo, in USRDIR, or in a **vgmstream** subfolder of either; a vgmstream-cli on your PATH works too. A song is decoded the first time it plays and kept in compressed form in the cache afterwards, so later plays start quickly.
 
@@ -134,6 +140,8 @@ Wii and Wii U scores are official on TaikOnline. Where a Wii or Wii U chart is i
 
 Press **Tab** in Song Select, type words from a title, subtitle, artist, or mapper, and press Enter. Results appear in a search folder. Escape closes the search field.
 
-**Fast Song Scrolling** lets the list keep up with quick rim hits and the mouse wheel. Page Up and Page Down skip ten songs inside a folder. Turn on **Show Oni** to display Oni immediately; with it off, reveal Oni with repeated right-rim hits as in the arcade flow. **Random Song Spine** adds a spine that picks a random song each time you open it.
+Page Up and Page Down skip ten songs inside a folder. **Select by difficulty** lists songs by course and stars, and remembers your last choice.
+
+On Green, **Settings → Gameplay → Song Select** has more options. Turn on **Show Oni** to display Oni immediately; with it off, reveal Oni with repeated right-rim hits as in the arcade flow. **Random Song Spine** adds a spine that picks a random song each time you open it.
 
 Scores follow the selected chart and course. A changed chart can have a different score history even when its title is unchanged.

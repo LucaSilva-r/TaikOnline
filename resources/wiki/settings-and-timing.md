@@ -1,8 +1,24 @@
 In Home mode, open **Escape → Settings**. Rims or arrow keys move through the menu and change values; centre or Enter confirms. Leave the page to save, and follow the prompt for settings that need a restart. In Arcade mode, use the service menu.
 
+## Find a setting
+
+| Section | What is in it |
+| --- | --- |
+| General | Language, song titles, notifications, version and updates, imports, Frontend, Game Mode |
+| Gameplay | Auto Play, Original Arcade Score, timing and calibration, Song Select options, background videos and lyrics |
+| Controls | Pads, buttons, controllers, touch drum, debounce, retry hold, mouse, I/O Test |
+| Sound | Volumes, panning, and Advanced Audio |
+| Display | Fullscreen, resolution, VSync, frame limit, interface size, scaling, performance |
+| Skin | Waddamburo's own screens: the [skin](skins) and its options |
+| Gameplay visuals | Green's screens: effects, gameplay skin, background videos and lyrics |
+| Libraries | Your song folders and the cache |
+| Network | Uploads, Discord status, paired devices, server |
+
+Some settings only show on the devices and screens they apply to.
+
 ## Calibrate audio first
 
-Open **Escape → Settings → Timing → Calibrate Audio** from Song Select; the entry appears when Settings is opened there, because calibration runs on the gameplay lane and returns to Song Select.
+Open **Escape → Settings → Gameplay → Calibrate Audio** from Song Select; the entry appears when Settings is opened there, because calibration runs on the gameplay lane and returns to Song Select.
 
 Don't drum along. Hit the **left rim** to move the notes earlier and the **right rim** to move them later, until each click lands as its note reaches the judgement circle. A **big don** (both centres) finishes. Escape leaves calibration. This sets **Audio Offset** for the sound device and display you are using.
 
@@ -49,7 +65,9 @@ While Exclusive or ASIO output is running, Exclusive Period and ASIO Buffer also
 
 ## Songs and Song Select
 
-- **Fast Song Scrolling**, **Show Oni**, and **Random Song Spine** change how Song Select browses; see [Songs and libraries](song-libraries).
+- **Show Oni** and **Random Song Spine** change how Green's Song Select browses; see [Songs and libraries](song-libraries).
+- **Original Arcade Score** shows each chart's own arcade score in songs and results. Records and rankings always use the [1,000,000 score](online-play#how-scoring-works).
+- **2 Players Start in Waiwai** chooses whether two players on Green start in Waiwai's Song Select or the normal one.
 - **Auto Play** makes songs play themselves as a replay you can pause, seek, and speed up. Nothing is saved.
 - **Arcade Timer & Song Number** shows the cabinet's timer, song number, and Free Play line. They don't count at home, and the game stays in Home mode.
 - **Mouse Controls:** the wheel moves like the rims in menus and seeks in replays; a left click is a don.
@@ -60,7 +78,9 @@ While Exclusive or ASIO output is running, Exclusive Period and ASIO Buffer also
 
 ## Graphics and performance
 
-**F11** switches between windowed and fullscreen display. **Settings → Display** includes borderless or exclusive fullscreen, resolution, refresh rate, VSync, a frame limit, and the graphics options. The frame limit applies to windowed and borderless modes.
+**F11** switches between windowed and fullscreen display. **Settings → Display** includes borderless or exclusive fullscreen, resolution, refresh rate, VSync, a frame limit, and the graphics options. The frame limit applies to windowed and borderless modes. When you leave Settings with a new display mode, choose **Keep** within 15 seconds, or the old one comes back.
+
+**Interface Size** makes menus larger or smaller. **Scaling & Borders** can shrink the game inside the screen and place it (Letterbox).
 
 Two settings decide how sharp the picture is and how much work it takes:
 
@@ -69,16 +89,27 @@ Two settings decide how sharp the picture is and how much work it takes:
 
 **Texture Filtering (Nijiiro)** shows Nijiiro's art as sharp pixels, as the arcade does, or smoothed. Auto keeps it sharp at 1080p only. **Background Upscaling** chooses how much CPU work to use while outside songs. **Bake All Textures** processes the cache ahead of time; stopping keeps completed work.
 
-For a weak PC, start with Upscale Textures off, a Render Resolution of 720p or less, and a practical frame limit. Change one setting at a time. For a reportable performance problem, use **Record Performance** or **Run Benchmark** and include the generated report; the benchmark restarts into a roughly five-minute run before returning to normal startup.
+For a weak PC, start with Upscale Textures off, a Render Resolution of 720p or less, and a practical frame limit. Change one setting at a time. For a reportable performance problem, use **Record Performance** or **Run Benchmark** in **Settings → Display → Performance** and include the generated report; the benchmark restarts into a roughly five-minute run before returning to normal startup.
 
 ## Background videos
 
-**Settings → Game Options → Background Video** shows a chart's video on the whole screen (**On**), only below the lane in single player (**Under the lane**), or never (**Off**). **Video Dim** darkens it so the notes stay readable, and **Video Frame Rate** caps it at 30 or 60 frames a second (30 is lighter). See [Background videos](song-libraries#background-videos) for making charts with videos.
+The **Background Video** page is under **Settings → Gameplay** with Waddamburo's own skin, and under **Settings → Gameplay visuals** on Green. **Background Video** shows a chart's video on the whole screen (**On**), only below the lane in single player (**Under the lane**), or never (**Off**). **Video Dim** darkens it so the notes stay readable, and **Video Frame Rate** caps it at 30 or 60 frames a second (30 is lighter). See [Background videos](song-libraries#background-videos) for making charts with videos.
 
 On a weak device, turn videos off or keep the 30 fps cap first. Don-chan's 3D rendering resolution is set by `don_resolution` in config.cfg, in percent (25 to 100; 60 on phones, 100 elsewhere): lower it if Don-chan's screens are slow.
+
+## Green's gameplay visuals
+
+With Green's screens, **Settings → Gameplay visuals → Preset** chooses how much moves around the lane:
+
+- **Full:** everything, as in the original.
+- **Simple:** hides hit bursts, flying notes and the Good judgement.
+- **Super Simple:** also hides dancers, runners and Go-Go effects.
+- **Custom:** your own choice. Changing any switch in the pages below starts from the preset you had.
+
+**Reset Visual Effects** goes back to Full. Waddamburo's own screens have similar switches on the [Skin](skins#skin-options) page.
 
 ## Cache and personalisation
 
 **Cache Folder** selects this PC's own cache, the game folder, or a custom path configured in config.cfg. This PC is useful when the installation lives on removable storage. The cache location changes after restarting.
 
-Language changes the menus; Song Titles chooses translated titles when available. Both need a restart. Gameplay skin chooses an automatic song theme, the original presentation, or a fixed available skin. Layout presets control element placement separately; see [Layout editor](layout-editor).
+Language changes the menus; Song Titles chooses translated titles when available. Both need a restart. On Green, Gameplay skin chooses an automatic song theme, the original presentation, or a fixed available skin. Layout presets control element placement separately; see [Layout editor](layout-editor).

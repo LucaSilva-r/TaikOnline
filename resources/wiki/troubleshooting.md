@@ -1,8 +1,12 @@
-Start with the symptom below. Keep your game files, Waddamburo release, and selected library paths separate when checking a problem: an extra song library does not replace the Green data needed to draw the game.
+Start with the symptom below. Waddamburo's own screens need no game data, so switching to them (**Settings → General → Frontend**) is a quick way to tell a problem with your game files from a problem with Waddamburo.
 
 ## The game does not start
 
-Check that Waddamburo is inside **USRDIR**, beside **data**, and that the base installation is Green Ver. On Linux, make the AppImage executable. Use the Windows x64 or Linux x64 release matching your system.
+Use the release that matches your system (see [Getting started](getting-started#download)). On Linux, make the AppImage executable. On a Mac, right-click the app and choose Open the first time.
+
+If the game starts with Waddamburo's own screens instead of Green's, it did not find your copy: Waddamburo must be inside **USRDIR**, beside **data**, or have [imported it](getting-started#optional-use-your-own-copy-of-green), and it must be Green Ver.
+
+If a skin breaks the menus, **Shift+Escape** opens the built-in menu, where you can choose another one.
 
 The startup screen shows loading checks. If one stops with **NG**, record the check name, error number, and message. A crash screen also gives a crash-log path. Keep that information when asking for help.
 
@@ -10,7 +14,7 @@ If you built from source and see an incompatible native-library ABI or a missing
 
 ## A song or library is missing
 
-A library that could not load shows a **Library not loaded** notice at startup. Open **Settings → Song Libraries**: its row is red, and its hint gives the reason, such as a folder not found or no songs in it. Official libraries are on the Arcade releases, Wii / Wii U, and Nijiiro pages. Follow the restart prompt after changing libraries.
+A library that could not load shows a **Library not loaded** notice at startup. Open **Settings → Libraries**: its row is red, and its hint gives the reason, such as a folder not found or no songs in it. Official libraries are on the Arcade Releases, Wii / Wii U, and Nijiiro pages. Follow the restart prompt after changing libraries.
 
 For TJA, verify the course declaration, positive BPM, and WAVE filename. Audio paths are relative to the chart and must remain inside the selected library. On Linux, filename case matters. Missing audio or an unsupported or incomplete chart keeps that song out of the catalog; the rest of the library still loads.
 
@@ -32,7 +36,7 @@ For consistent early or late timing, use [Settings and timing](settings-and-timi
 
 ## A background video does not show or stutters
 
-Check **Settings → Game Options → Background Video** is not Off, that the file named by `BGMOVIE` is next to the chart (filename case matters on Linux and Android), and the log for a line starting with `Background video`: it says the size the video plays at, or why it was not played. If the video is out of time with the music, adjust the chart's `MOVIEOFFSET`.
+Check [Background Video](settings-and-timing#background-videos) is not Off, that the file named by `BGMOVIE` is next to the chart (filename case matters on Linux and Android), and the log for a line starting with `Background video`: it says the size the video plays at, or why it was not played. If the video is out of time with the music, adjust the chart's `MOVIEOFFSET`.
 
 If it stutters, set **Video Frame Rate** to 30, or use a smaller video (720p, H.264 MP4). Phones may not keep up with videos at all; turn them off there.
 
@@ -48,7 +52,7 @@ For room-specific failures, see [Accounts and online play](online-play). Check t
 
 ## The editor is missing or a layout does not apply
 
-**F8** requires a local single-player Home song. **Escape → Layouts** supports ordinary local one- or two-player Home songs. Neither editor opens during Arcade, online matches, Dan courses, demos, or Waiwai.
+**F8** requires a local single-player Home song. **Escape → Layouts** supports ordinary local one- or two-player Home songs on Green's screens; on Waddamburo's own, use **Settings → Skin**. Neither editor opens during Arcade, online matches, Dan courses, demos, or Waiwai.
 
 One- and two-player layout selections are separate. Check the matching Layouts menu and choose **Use**. A chart's authored drawing effects normally replace a regular layout; 4:3 layouts have a special fitting rule. See [Layout editor](layout-editor).
 
@@ -56,7 +60,7 @@ For modcharts, check the selected course and the save filename in **File**. Impo
 
 ## Performance and logs
 
-Lower **Render Resolution** and turn **Upscale Textures** off first if drawing is slow. **Settings → Record Performance** writes measurements until disabled or the game closes. **Run Benchmark** produces a longer report through its own restart workflow.
+Lower **Render Resolution** and turn **Upscale Textures** off first if drawing is slow. **Settings → Display → Performance → Record Performance** writes measurements until disabled or the game closes. **Run Benchmark** produces a longer report through its own restart workflow.
 
 Session logs are in **USRDIR/waddamburo/logs/latest.log**; the previous session is **previous.log**. Include the game version, operating system, Home or Arcade mode, affected song library type, steps to reproduce, and relevant error text when opening an issue on the [Waddamburo issue tracker](https://github.com/LucaSilva-r/Waddamburo-public/issues).
 
@@ -64,6 +68,6 @@ Review logs before sharing them, and remove personal paths or account informatio
 
 ## Back up before changing files
 
-Close the game and copy the **waddamburo** folder somewhere private. **config.cfg** contains settings, **scores.db** contains local results, **accounts.json** contains remembered login data, and **modcharts** contains saved effects and layouts. TJA effects may also live beside the chart, so include those files when backing up your own song projects.
+Close the game and copy the **waddamburo** folder somewhere private. **config.cfg** contains settings, **scores.db** contains local results, **accounts.json** contains remembered login data, **modcharts** contains saved effects and layouts, and **skins** the skins you installed or made. TJA effects may also live beside the chart, so include those files when backing up your own song projects.
 
 Use **Stock layout** to disable a preset or **Reset layout → Save** to clear it. Avoid deleting the whole Waddamburo folder as a first troubleshooting step: that also removes accounts, local scores, and customisation.

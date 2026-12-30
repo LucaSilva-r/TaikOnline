@@ -1,55 +1,80 @@
-Waddamburo is an independent, open-source Taiko no Tatsujin simulator for Windows x64, Linux x64, Android and, as homebrew, the Nintendo Switch. It uses a new engine to recreate the Gen3 arcade experience, with TaikOnline accounts, extra song libraries (custom TJA, osu!, other arcade releases, Nijiiro, and the Wii and Wii U games; see [Songs and libraries](song-libraries)), and tools for customising the gameplay screen.
+Waddamburo is a free, open-source drum rhythm game with its own engine and its own look. It runs on Windows, Linux, Mac, Android, iPhone and iPad and, as homebrew, the Nintendo Switch. **You need no other game to play it:** add your own TJA charts or osu! maps and start.
 
-## What you need
+If you own a copy of Taiko no Tatsujin Green Ver. or Nijiiro Ver., Waddamburo can also use its screens and songs. That is optional, and no game data is included.
 
-Download the file for your device from [Waddamburo releases](https://github.com/LucaSilva-r/Waddamburo-public/releases):
+## Download
+
+Get the file for your device from [Waddamburo releases](https://github.com/LucaSilva-r/Waddamburo-public/releases):
 
 | You play on | Download |
 | --- | --- |
 | Windows | **Waddamburo.exe** |
+| Windows on Arm | **Waddamburo-arm64.exe** |
 | Linux | **Waddamburo-x86_64.AppImage** |
+| Linux on Arm (64-bit) | **Waddamburo-aarch64.AppImage** |
+| Mac (Apple Silicon, macOS 14 or later) | **Waddamburo-macos-arm64.zip** |
 | Android | **Waddamburo.apk** |
+| iPhone or iPad (iOS 15 or later, sideloaded) | **Waddamburo.ipa** |
 | Nintendo Switch (homebrew) | **Waddamburo.nro** |
 
-The release's **Waddamburo.sources-and-licenses.zip** holds licenses, sources and native libraries; players don't need it. For Android and the Switch, follow [Android and Nintendo Switch](phones-and-switch).
+The release's **Waddamburo.sources-and-licenses.zip** holds licenses, sources and native libraries; players don't need it. For Android, iPhone, iPad and the Switch, follow [Phones and Nintendo Switch](phones-and-switch).
 
-You also need your own legitimately obtained compatible game files. Game data and commercial fonts are not included.
+## Install and play on a PC
 
-Development and testing focus on **Taiko no Tatsujin Green Ver.** Other Gen3 versions are unverified as the base installation. Adding another version's songs is a separate feature; it does not make that version a supported base installation.
+1. Put Waddamburo in an empty folder and start it.
+2. Open **Escape → Settings → Libraries** and choose your songs: a TJA folder, or your osu! install. See [Songs and libraries](song-libraries).
+3. Hit a drum key to start, choose **Guest** or your account, and confirm with a centre hit. Use the rims to browse and a centre hit to select a song and difficulty.
 
-## Install and launch on a PC
+The default Player 1 keys are **D / F / J / K**: rim, centre, centre, rim. Arrow keys, Enter and the mouse also work in menus. See [Controls and drums](controls) for remapping and two-player setup.
 
-If you have a dump of your own copy instead of an installed game, put Waddamburo in an empty folder and start it: the setup offers **Import Your Own Dump**. Pick the dump (.zip, .7z or .rar) in the file picker, or all of its `DATA*.BIN` update packages at once. Waddamburo takes only Green's files, into a **Green** folder next to it, and uses that folder from then on. Don't extract the dump first.
-
-With an installed game:
-
-1. Find your game installation's **USRDIR** folder, which contains a folder named **data**.
-2. Place **Waddamburo.exe** on Windows, or **Waddamburo-x86_64.AppImage** on Linux, inside USRDIR, beside data.
-3. On Linux, allow the AppImage to run as a program in your file manager's permissions. Alternatively, run the commands below from USRDIR.
-4. Launch Waddamburo. Let the startup checks finish; **Space** can skip the startup screens in Home mode.
-5. Hit a drum key to start, choose **Guest** or your account, and confirm with a centre hit. Use the rims to browse and a centre hit to select a song and difficulty.
+On **Linux**, allow the AppImage to run as a program in your file manager's permissions, or run these commands in its folder. **Settings → General → Desktop Entry** adds it to your applications menu.
 
 ```sh
 chmod +x Waddamburo-x86_64.AppImage
 ./Waddamburo-x86_64.AppImage
 ```
 
-The default Player 1 keys are **D / F / J / K**: rim, centre, centre, rim. Arrow keys and Enter also navigate menus. See [Controls and drums](controls) for remapping and two-player setup.
+On a **Mac**, unzip the app. The first time, right-click it and choose **Open**, since it isn't notarised by Apple.
 
-## Fonts
+## Choose the screens
 
-The bundled Mochiy Pop P One font works without extra setup. To use the original title font instead, place your legitimately obtained **DFPKanTeiRyu-XB** font at **USRDIR/data/font/font.ttf**, creating the font folder if necessary. Restart the game after adding it.
+**Settings → General → Frontend** chooses what the game looks like:
 
-## Choose how to play
+| Frontend | What you need |
+| --- | --- |
+| **Waddamburo** | Nothing. Waddamburo's own screens, with [skins](skins) |
+| **Taiko Green** | Your own copy of Green Ver. (2019) |
+| **Taiko Nijiiro** | Your own copy of Nijiiro Ver. |
 
-**Home** is the normal PC mode: free play, pause and restart, local accounts, extra song libraries, layouts, and editing tools. Choose Guest to play without signing in, or follow [Accounts and online play](online-play) to save eligible scores to TaikOnline.
+Switching restarts the game. Your songs, scores and account stay the same. The game skins show the Waddamburo version in a corner: they are not the original games.
 
-**Arcade** is the cabinet mode, with credits, a service menu, and a different online login workflow. Read [Home and Arcade modes](home-and-arcade) before switching.
+## Optional: use your own copy of Green
 
-## Updates and your files
+You need your own legitimately obtained copy of **Taiko no Tatsujin Green Ver.** Other Gen3 versions are unverified as the base game; adding [another release's songs](song-libraries#other-arcade-releases) is a separate feature.
 
-Release builds check for updates at startup and can download and restart into a newer release. Without a connection, the game starts normally. To disable automatic updates, close the game and set `auto_update = false` in `USRDIR/waddamburo/config.cfg`.
+- **From a dump:** choose **Settings → General → Import Taiko Green** and pick the dump (.zip, .7z or .rar), or all of its `DATA*.BIN` update packages at once. Waddamburo takes only the files it needs. Don't extract the dump first.
+- **From an extracted game:** put Waddamburo in the game's **USRDIR** folder, beside **data**, and start it there.
 
-Waddamburo creates its own **waddamburo** folder inside USRDIR. Your settings, remembered accounts, local scores, layouts, logs, and caches live there. Keep this folder when updating. Close the game before copying it for a backup; remembered account files contain login information, so keep backups private.
+Waddamburo draws titles with its bundled font. To use the original title font on Green's screens, place your legitimately obtained **DFPKanTeiRyu-XB** at **USRDIR/data/font/font.ttf** and restart.
+
+For Nijiiro, see [Songs and libraries](song-libraries#nijiiro).
+
+## Home and Arcade
+
+**Home** is the normal mode: free play, pause and restart, local accounts, all your song libraries, and editing tools. Choose Guest to play without signing in, or follow [Accounts and online play](online-play) to save scores to TaikOnline.
+
+**Arcade** is the cabinet mode, with credits, a service menu, and a different login. It needs Green's or Nijiiro's screens. Read [Home and Arcade modes](home-and-arcade) before switching.
+
+## Your files
+
+These guides write **USRDIR** for the game folder. If you started Waddamburo inside Green's USRDIR, that is the one. Otherwise it is the **Green** folder Waddamburo makes beside itself, even if you don't use Green.
+
+Waddamburo keeps its own **waddamburo** folder in there, with your settings, remembered accounts, local scores, layouts, skins and logs. Keep it when updating. Close the game before copying it for a backup; remembered account files contain login information, so keep backups private.
+
+## Updates
+
+On Windows and Linux, Waddamburo checks for updates at startup and can download and restart into a newer release. Without a connection, the game starts normally. To disable this, close the game and set `auto_update = false` in `USRDIR/waddamburo/config.cfg`.
+
+On other devices, download the new file yourself. **On a Mac, save your files first:** the game folder can be inside the app, and replacing the app deletes it. Right-click **Waddamburo.app**, choose **Show Package Contents**, and open **Contents/MacOS**. If there is a **Green** folder, copy it out, and put it back in the same place in the new app.
 
 For source builds and contributions, use the [build and development guide](https://github.com/LucaSilva-r/Waddamburo-public/blob/master/BUILDING.md).

@@ -11,9 +11,15 @@ The account is remembered on that PC. For a visitor on someone else's signed-in 
 
 Arcade cabinets use a separate card-pairing workflow and operator-issued credentials. Follow [Home and Arcade modes](home-and-arcade) for cabinet login.
 
+## How scoring works
+
+Every chart is worth up to **1,000,000 points**, whatever game or library it comes from. All Good gives exactly 1,000,000: 75% is your accuracy and 25% your combo, with Go-Go notes weighing more in the combo part.
+
+Drumrolls add no points; they decide who ranks higher when two scores are equal. Shin-uchi plays score the same as any other. Dan courses keep their arcade scoring. To see a chart's own arcade score while you play, turn on **Settings → Gameplay → Original Arcade Score**.
+
 ## Scores and rankings
 
-In local single-player Song Select, highlight a song and press **L** to open its score browser. Left and Right select a course; Up and Down select a play. **Q** switches between the leaderboard and your own plays. Enter opens a selected replay.
+In local single-player Song Select, highlight a song and press **L** to open its score browser. Left and Right select a course; Up and Down select a play. **Q** switches between the leaderboard and your own plays. Enter opens a selected replay, which you can [watch or challenge](practice-and-replays#challenge-a-replay).
 
 The website's **Rankings** page has two lists. **Performance** (pp) goes by skill: each play is worth more the harder the chart's notes are and the better you hit them, measured from the notes and not from the star rating. Your best play counts in full, the next for 95%, then 90%, and so on, so playing more easy songs barely moves you. The same chart from different games counts once, and drumrolls and balloons do not count. **Precision** goes by the same best plays with the same weights, so retries and easy songs hardly change it. **Total score** adds up your best score on every ranked chart.
 
@@ -25,8 +31,8 @@ Eligible plays recorded offline for a remembered account can upload after reconn
 
 Rooms are available in **Home mode with one local player signed in and a server configured**. Local two-player mode and Arcade do not open the online lobby.
 
-1. In Song Select, open the **Online** spine.
-2. Read the connection notice. Matches can connect directly to the other player, who can see your public IP address; this also applies to strangers in Quick Play and public rooms.
+1. Choose **Online** (**Online Play** on Green) after picking your account, or the **Online** board in Green's Song Select.
+2. Read the connection notice. Matches can connect directly to the other player, who can see your public IP address; this also applies to strangers in Quick Play and public rooms. To avoid that, turn on **Settings → Network → Online: Relay Only**: songs then go through the server, and hits arrive a little later.
 3. Choose **Quick Play**, **Host a room**, **Rooms**, or **Join with a code**.
 4. Once connected, the designated player chooses a song. Each player selects a course available in their copy, then both games load before play begins.
 

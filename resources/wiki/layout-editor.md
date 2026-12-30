@@ -1,5 +1,7 @@
 A layout is a saved arrangement of the gameplay screen. Use it to move, rotate, resize, and reorder elements or position Don-chan. Its values stay constant through the song; use the [Modchart editor](modchart-editor) for animation over time.
 
+**Layouts are for Green's screens.** Waddamburo's own screens have [skin options](skins#skin-options) instead, 4:3 included. The editor is PC only; phones can use layouts made there.
+
 ## Create or select a layout
 
 1. Start a normal local song in **Home mode**.
@@ -27,11 +29,13 @@ Press **Ctrl+S** or **Save** to write the layout. Change the name in the top nam
 
 Single-player presets live in **waddamburo/modcharts/layouts/Name.wddmod**. Two-player presets live in **waddamburo/modcharts/layouts-2p/Name.wddmod**. The active choices are separate, so a layout made for one player does not replace your two-player arrangement. They belong to this installation, rather than following your TaikOnline account.
 
-To share a layout, copy its `.wddmod` file into the matching layouts folder on the other installation, then select it in the Layouts menu. Keep one- and two-player presets in their corresponding folders.
+To share a layout, copy its `.wddmod` file into the matching layouts folder on the other installation, then select it in the Layouts menu. Keep one- and two-player presets in their corresponding folders. A phone can also receive them by [sync](phones-and-switch#sync-songs-from-your-pc): turn on **Gameplay Layouts**.
 
 ## Fit a screen with a 4 to 3 aspect ratio
 
-Enable **4:3 screen** in the layout editor, then arrange the elements for the narrower stage. The toggle adjusts the stage and element proportions; you can refine the positions, sizes, and backgrounds afterwards. Save the preset and check it at several points using the scrubber.
+The quickest way is the built-in **4:3 layout** in the Layouts menu, for one or two players: choose **Use**.
+
+To make your own, enable **4:3 screen** in the layout editor, then arrange the elements for the narrower stage. The toggle adjusts the stage and element proportions; you can refine the positions, sizes, and backgrounds afterwards. Save the preset and check it at several points using the scrubber.
 
 This is different from choosing a 4:3 display resolution, which can simply show the normal stage with letterboxing. The layout toggle changes how the gameplay stage itself fits the screen.
 
