@@ -2,20 +2,24 @@ Waddamburo comes without songs: you add your own. Each library gets its own fold
 
 ## Add a library
 
-Open **Escape → Settings → Libraries**. Follow the restart prompt after a change so the game can scan the new selection. Keep the source files available while playing: adding a folder does not copy its library into Waddamburo.
+Open **Escape → Settings → Games & Songs**. The page is the same on every device and shows only what that device can use. Follow the restart prompt after a change so the game can scan the new selection. Keep the source files available while playing: adding a folder does not copy its library into Waddamburo.
 
 | Row              | What to select                                                         | What appears                                       |
 | ---------------- | ---------------------------------------------------------------------- | -------------------------------------------------- |
 | Custom TJA Songs | Your TJA library folder (default **custom_songs**, next to Waddamburo)              | Supported TJA charts and their referenced audio    |
 | osu!lazer Songs  | Your osu!lazer data folder; the default install is found by itself     | Native osu!taiko beatmaps                          |
 | osu!stable Songs | Your osu! install (the folder with osu!.db); found by itself too       | Native osu!taiko beatmaps, as a library of its own |
-| Add a Release or Nijiiro | Another arcade release, a Nijiiro installation, or a Wii or Wii U game | Their songs, in their own libraries (see below)    |
+| Add Songs        | Where the songs come from (see below)                                  | Their songs, in their own libraries                |
 
 A green osu! row means the install was found automatically; Enter picks another folder. A red row means the library was left out at the last start; its hint gives the reason.
 
-**Add a Release or Nijiiro** accepts any official game and files it on the right page: **Arcade Releases**, **Wii / Wii U**, or **Nijiiro**. Each page lists its folders; Enter removes one.
+**Add Songs** asks where from:
 
-Phones have no Libraries page: see [Phones and Nintendo Switch](phones-and-switch#your-files-on-the-phone). In Arcade mode only the game's own songs show, as on a cabinet, unless the operator turns on **Libraries → Other Libraries**.
+- **From a zip, 7z or rar** unpacks TJA songs into your TJA library, on every device. A pack keeps its categories; a single song goes into **Added Songs**. Songs you already have are never written over.
+- **Another Taiko Release** (PC and Switch) accepts the folder of any official game and files it on the right page: **Arcade Releases**, **Wii / Wii U**, or **Nijiiro**. Each page lists its folders; Enter removes one.
+- **From a PC** copies whole libraries from a paired PC and keeps them the same: see [Sync songs from your PC](phones-and-switch#sync-songs-from-your-pc).
+
+In Arcade mode only the game's own songs show, as on a cabinet, unless the operator turns on **Games & Songs → Other Libraries**.
 
 The first start after adding a large library takes longer while the song cache is built. Later starts reuse it, and the game checks the libraries for changes in the background after starting.
 
@@ -113,8 +117,8 @@ Waddamburo can use the songs of your own copy of Nijiiro, its screens, or both. 
 
 ### Import it
 
-1. Open **Settings → General → Import Taiko Nijiiro**. The game restarts into the import.
-2. Choose your own dump:
+1. Open **Settings → Games & Songs → Taiko Nijiiro**. The game restarts into the import.
+2. Choose your own dump (or take it [from your PC](#from-your-pc)):
    - **On a PC**, the unpacked folder, the one with **Data** inside. It is used where it is and never changed, so keep it there.
    - **On Android, iPhone or iPad**, one zip, 7z or rar file. Don't extract it first. Waddamburo makes its own copy: about 2 GB, or 6 GB with the songs.
    - **On the Switch**, the unpacked folder on the SD card. It is used where it is.
@@ -126,11 +130,21 @@ The import checks that everything is there before it changes anything. If someth
 
 On a phone, the last page offers to **delete the dump** to free the space. You need the file again to import again or to add the songs later.
 
+### From your PC
+
+If Nijiiro already runs on your PC, your phone, Switch or another PC can take it from there. There is no key to type.
+
+1. Keep Waddamburo open on the PC. Both devices need the same version of Waddamburo and the same network.
+2. On the other device, open **Settings → Games & Songs → Taiko Nijiiro** and set **Take it from** to **From a PC**. If no PC is paired yet, it shows a code: on the PC, choose **Settings → Network → Devices → Add a Device** and enter it.
+3. Choose its screens, its songs, or both, and start the import.
+
+It copies the same files as an import from a dump and makes the same checks. If the connection breaks off, start again: what is already copied stays. The device then has its own copy and no longer needs the PC.
+
 ### Afterwards
 
-Switch screens at any time in **Settings → General → Frontend**. On Nijiiro's screens, Song Select lists your other libraries in folders of their own. **Settings → Libraries → Nijiiro Songs** hides or shows the game's own songs.
+Switch screens at any time in **Settings → General → Frontend**. On Nijiiro's screens, Song Select lists your other libraries in folders of their own. **Settings → Games & Songs → Nijiiro Songs** hides or shows the game's own songs.
 
-If you have several installations on a PC, add the others with **Settings → Libraries → Add a Release or Nijiiro**. They merge into one library, the newest version of a song first, and older ones fill in what the newest lacks.
+If you have several installations on a PC, add the others with **Settings → Games & Songs → Add Songs → Another Taiko Release**. They merge into one library, the newest version of a song first, and older ones fill in what the newest lacks.
 
 Nijiiro's music needs no extra programs: earlier versions of Waddamburo asked for vgmstream-cli, which you can delete.
 

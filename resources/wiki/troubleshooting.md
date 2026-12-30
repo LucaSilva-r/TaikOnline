@@ -14,13 +14,13 @@ If you built from source and see an incompatible native-library ABI or a missing
 
 ## A song or library is missing
 
-A library that could not load shows a **Library not loaded** notice at startup. Open **Settings → Libraries**: its row is red, and its hint gives the reason, such as a folder not found or no songs in it. Official libraries are on the Arcade Releases, Wii / Wii U, and Nijiiro pages. Follow the restart prompt after changing libraries.
+A library that could not load shows a **Library not loaded** notice at startup. Open **Settings → Games & Songs**: its row is red, and its hint gives the reason, such as a folder not found or no songs in it. Official libraries are on the Arcade Releases, Wii / Wii U, and Nijiiro pages. Follow the restart prompt after changing libraries.
 
 For TJA, verify the course declaration, positive BPM, and WAVE filename. Audio paths are relative to the chart and must remain inside the selected library. On Linux, filename case matters. Missing audio or an unsupported or incomplete chart keeps that song out of the catalog; the rest of the library still loads.
 
 For osu!lazer or osu!stable, check the install was found (a green row) or select its folder, and check the beatmap is native osu!taiko. Close osu! while retrying the scan.
 
-For Nijiiro, open **Settings → General → Import Taiko Nijiiro** and run the import again: it says what is missing. See [Nijiiro](song-libraries#nijiiro). The usual reasons:
+For Nijiiro, open **Settings → Games & Songs → Taiko Nijiiro** and run the import again: it says what is missing. See [Nijiiro](song-libraries#nijiiro). The usual reasons:
 
 - **The data key doesn't open this dump:** check that you entered the whole key and that the dump is version 39.
 - **The dump is an older version:** 0.4 and 0.8 can add their songs, but have no screens Waddamburo can use.

@@ -4,14 +4,14 @@ In Home mode, open **Escape → Settings**. Rims or arrow keys move through the 
 
 | Section | What is in it |
 | --- | --- |
-| General | Language, song titles, notifications, version and updates, imports, Frontend, Game Mode |
+| General | Language, song titles, notifications, version and updates, Frontend, Game Mode, game files |
 | Gameplay | Auto Play, Original Arcade Score, timing and calibration, Song Select options, background videos and lyrics |
 | Controls | Pads, buttons, controllers, touch drum, debounce, retry hold, mouse, I/O Test |
 | Sound | Volumes, panning, and Advanced Audio |
 | Display | Fullscreen, resolution, VSync, frame limit, interface size, scaling, performance |
 | Skin | Waddamburo's own screens: the [skin](skins) and its options |
 | Gameplay visuals | Green's and Nijiiro's screens: effects, gameplay skin, background videos and lyrics |
-| Libraries | Your song folders and the cache |
+| Games & Songs | Your own copies of Green and Nijiiro, your song libraries, adding songs, and the cache |
 | Network | Uploads, Discord status, paired devices, server |
 
 Some settings only show on the devices and screens they apply to.
