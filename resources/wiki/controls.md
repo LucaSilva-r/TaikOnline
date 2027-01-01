@@ -24,7 +24,7 @@ These are the defaults; the buttons beside the drum can be rebound in **Settings
 | Startup                  | Space               | Skip startup screens                                |
 | Song Select              | Tab                 | Search songs                                        |
 | Song Select              | L                   | Open or close scores and rankings, in single-player |
-| Song Select              | P                   | Toggle a favourite                                  |
+| Song Select              | P                   | Toggle a favourite (**Favourite / Practise** in Button Bindings) |
 | Song Select              | H                   | Copy the song's chart hashes, for [your own dan courses](dan-ai-and-rewards#chart-hashes-press-h) |
 | Menus                    | E                   | Open notifications                                  |
 | Menus                    | Backspace           | Go back                                             |

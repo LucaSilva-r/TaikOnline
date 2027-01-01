@@ -55,6 +55,12 @@ Desktop cabinets can use a serial **BANAPASSPORT** reader. Choose its port in **
 
 It reads Amusement IC cards, older Banapassports, FeliCa cards and compatible Type A cards, including Suica in Apple Wallet's Express Mode. On the same page the operator can turn **Pairing Code** and **Card Linking** on or off. With linking on, a new card is linked to a TaikOnline account once and logs in at once from then on.
 
+## Play on your card without a reader
+
+In **Settings → Controls → Banapass Cards** (or the service menu's Controls), set a **Card Number** and an **Insert Key** for each drum. The number is the 20-digit access code on the back of the card, or the one TaikOnline shows for your account; you can paste it. Press the key on the attract screen or the entry to insert the card. This works in Arcade mode only.
+
+Anyone with the number can play as you, so keep it private. The page shows only its last four digits.
+
 ## Credits and the test switch
 
 **F2** inserts a coin and **F3** adds a service credit by default. The operator can configure free play, credits per coin, player costs, and songs per session in the service menu.

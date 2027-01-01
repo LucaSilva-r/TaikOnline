@@ -47,7 +47,7 @@ class WikiController extends Controller
             'title' => 'Home and Arcade modes',
             'summary' => 'Compare play, settings, accounts, cabinet pairing, and online features in each mode.',
             'group' => 'Accounts and online',
-            'keywords' => 'mode config free play coins cabinet token card reader BANAPASSPORT Suica service F2 F3',
+            'keywords' => 'mode config free play coins cabinet token card reader BANAPASSPORT Banapass access code insert key Suica service F2 F3',
         ],
         'online-play' => [
             'title' => 'Accounts and online play',

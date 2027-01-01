@@ -66,7 +66,8 @@ While Exclusive or ASIO output is running, Exclusive Period and ASIO Buffer also
 ## Songs and Song Select
 
 - **Show Oni** and **Random Song Spine** change how Green's Song Select browses; see [Songs and libraries](song-libraries).
-- **Original Arcade Score** shows each chart's own arcade score in songs and results. Records and rankings always use the [1,000,000 score](online-play#how-scoring-works).
+- **Original Arcade Score** counts the score as the game you play does: Green's rules on Green, Nijiiro's on Nijiiro. Your best scores and rank colours follow it, old plays included. Leaderboards and rewards always use the [1,000,000 score](online-play#how-scoring-works).
+- **Play options are remembered** for each account and card, separately for Green and Nijiiro: speed, random, drum sound and the rest are back the next time you play.
 - **2 Players Start in Waiwai** chooses whether two players on Green start in Waiwai's Song Select or the normal one.
 - **Auto Play** makes songs play themselves as a replay you can pause, seek, and speed up. Nothing is saved.
 - **Arcade Timer & Song Number** shows the cabinet's timer, song number, and Free Play line. They don't count at home, and the game stays in Home mode.

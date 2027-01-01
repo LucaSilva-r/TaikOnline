@@ -15,7 +15,9 @@ Arcade cabinets use a separate card-pairing workflow and operator-issued credent
 
 Every chart is worth up to **1,000,000 points**, whatever game or library it comes from. All Good gives exactly 1,000,000: 75% is your accuracy and 25% your combo, with Go-Go notes weighing more in the combo part.
 
-Drumrolls add no points; they decide who ranks higher when two scores are equal. Shin-uchi plays score the same as any other. Dan courses keep their arcade scoring. To see a chart's own arcade score while you play, turn on **Settings → Gameplay → Original Arcade Score**.
+Drumrolls add no points; they decide who ranks higher when two scores are equal. Shin-uchi plays score the same as any other. Dan courses keep their arcade scoring. To play for the arcade score of Green or Nijiiro instead, turn on **Settings → Gameplay → Original Arcade Score**.
+
+Waddamburo keeps your arcade scores beside the 1,000,000 score and syncs them between your devices, from v0.41.0 on. They are your own records: they are not checked or ranked, and other players don't see them. Update every device you play on, or the bests made on the old one are missing from the others while the setting is on.
 
 ## Scores and rankings
 
