@@ -175,6 +175,26 @@ it('follows a merge made the other way round, with the versions only its branch 
         ->and(community_current()->boardIds())->toHaveCount(3);
 });
 
+it('reads every file again when a newer game reads some charts differently, keeping their boards', function (): void {
+    community_commit('Pop/Song/Song.tja', 'Song|0|1212');
+    community_commit('Pop/Other/Other.tja', 'Other|0|11');
+    community_sync();
+    [$before, $other] = [community_current(), community_current('Other')];
+    community_play(community_player(), $before, 900000);
+
+    File::put("{$this->root}/reader", str_replace('(int) $offset', "(int) \$offset + (\$title === 'Song' ? 70 : 0)", community_reader()));
+    community_sync();
+    expect(community_current()->id)->toBe($before->id);
+
+    $this->artisan('app:sync-community', ['--repository' => $this->root.'/repository', '--reread' => true])->assertSuccessful();
+    $after = community_current();
+    expect($after->id)->not->toBe($before->id)->and($after->ranked_at)->not->toBeNull()
+        ->and($after->boardIds())->toBe([$before->id, $after->id])
+        ->and($before->fresh()->ranked_at)->not->toBeNull()
+        ->and(community_current('Other')->id)->toBe($other->id)
+        ->and(WdbCommunitySong::query()->count())->toBe(2);
+});
+
 it('ranks a chart players uploaded before the sync, and files it as community\'s', function (): void {
     $player = community_player();
     community_commit('Song.tja', 'Song|0|1212');

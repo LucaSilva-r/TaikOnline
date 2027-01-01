@@ -46,20 +46,25 @@ class WaddamburoCommunity
     /**
      * Brings the database to the repository's head. Returns what changed, or null when nothing did.
      *
+     * @param  bool  $reread  also read every file of today again: a newer game may read a chart differently, which is a new
+     *                        chart on the same board
      * @return array{files: int, left: int, unreadable: list<string>, charts: list<int>}|null
      */
-    public function sync(bool $force = false, ?string $repository = null): ?array
+    public function sync(bool $force = false, ?string $repository = null, bool $reread = false): ?array
     {
         $this->touched = [];
         $this->paths = [];
         $this->fetch($repository ?? (string) config('services.waddamburo.community_repository'));
         $head = $this->git(['rev-parse', 'FETCH_HEAD']);
         $synced = $this->tryGit(['rev-parse', '--verify', '-q', self::SYNCED]);
-        if ($synced === $head) {
+        if ($synced === $head && ! $reread) {
             return null;
         }
-        [$steps, $older] = $this->steps($synced, $head);
+        [$steps, $older] = $synced === $head ? [[], []] : $this->steps($synced, $head);
         $this->checkRemovals($steps, $force);
+        if ($reread) {
+            $steps[] = $this->tree($head);
+        }
         $files = $this->read($this->blobs($steps));
 
         $left = 0;
@@ -115,13 +120,7 @@ class WaddamburoCommunity
         if ($base === null) {
             // From the very first commit: players' older copies count too.
             $base = $this->git(['rev-list', '--first-parent', '--max-parents=0', $head]);
-            $tree = [];
-            foreach (explode("\0", $this->git(['ls-tree', '-r', '-z', $base])) as $entry) {
-                if (preg_match('/^\d+ blob ([0-9a-f]{40})\t(.+\.tja)$/su', $entry, $match) === 1) {
-                    $tree[] = ['status' => 'A', 'path' => $match[2], 'from' => null, 'blob' => $match[1]];
-                }
-            }
-            $steps[] = $tree;
+            $steps[] = $this->tree($base);
         }
         // Renames are found by the files' contents: have them all before asking.
         $objects = $this->git(['rev-list', '--objects', '--no-object-names', '--filter=object:type=blob', '--filter-provided-objects',
@@ -146,6 +145,19 @@ class WaddamburoCommunity
             "{$base}..{$head}", '--', '*.tja'], timeout: 600));
 
         return [$steps, array_diff_key(array_column($all, 'path', 'blob'), array_flip($this->blobs($steps)))];
+    }
+
+    /** @return list<array{status: string, path: string, from: ?string, blob: string}> every file of a commit */
+    private function tree(string $commit): array
+    {
+        $tree = [];
+        foreach (explode("\0", $this->git(['ls-tree', '-r', '-z', $commit])) as $entry) {
+            if (preg_match('/^\d+ blob ([0-9a-f]{40})\t(.+\.tja)$/su', $entry, $match) === 1) {
+                $tree[] = ['status' => 'A', 'path' => $match[2], 'from' => null, 'blob' => $match[1]];
+            }
+        }
+
+        return $tree;
     }
 
     /** @return list<array{status: string, path: string, from: ?string, blob: string}> git's raw -z diff */

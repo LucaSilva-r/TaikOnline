@@ -23,6 +23,7 @@ use Throwable;
 /** Follows the community chart repository (see WaddamburoCommunity), daily: its charts are ranked, each difficulty on one board whatever its edits. */
 #[Signature('app:sync-community
     {--force : Apply even when many songs were removed}
+    {--reread : Read every file again, after a Waddamburo that reads some charts differently}
     {--repository= : Another repository to follow (tests)}')]
 #[Description('Rank the community repository\'s charts and file them under their songs')]
 class SyncCommunityCommand extends Command
@@ -38,7 +39,7 @@ class SyncCommunityCommand extends Command
         ini_set('memory_limit', '1G');
         File::ensureDirectoryExists(config('services.waddamburo.community'));
         try {
-            $result = $community->sync((bool) $this->option('force'), $this->option('repository'));
+            $result = $community->sync((bool) $this->option('force'), $this->option('repository'), (bool) $this->option('reread'));
             // Every time: a chart import or the song database can bring the song a community one was missing.
             $links = $community->link();
         } catch (Throwable $exception) {
