@@ -4,6 +4,7 @@
     import Bell from 'lucide-svelte/icons/bell';
     import Gamepad2 from 'lucide-svelte/icons/gamepad-2';
     import BookOpen from 'lucide-svelte/icons/book-open';
+    import Globe from 'lucide-svelte/icons/globe';
     import Home from 'lucide-svelte/icons/home';
     import Disc from 'lucide-svelte/icons/disc';
     import LayoutGrid from 'lucide-svelte/icons/layout-grid';
@@ -36,6 +37,7 @@
     import adminPlayers from '@/routes/admin/players';
     import adminSongs from '@/routes/admin/songs';
     import adminWaddamburoCharts from '@/routes/admin/waddamburo-charts';
+    import adminSite from '@/routes/admin/site';
     import adminWaddamburoCabinets from '@/routes/admin/waddamburo-cabinets';
     import adminWaddamburoDan from '@/routes/admin/waddamburo-dan';
     import adminWaddamburoCommunity from '@/routes/admin/waddamburo-community';
@@ -87,6 +89,11 @@
             title: 'Waddamburo Charts',
             href: adminWaddamburoCharts.index(taikoParam),
             icon: Trophy,
+        },
+        {
+            title: 'Site',
+            href: adminSite.edit(taikoParam),
+            icon: Globe,
         },
         {
             title: 'Waddamburo Notices',

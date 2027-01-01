@@ -23,7 +23,7 @@ Software analyses plays for signs of cheating and flags them for staff. Staff de
 
 - [PROVIDER]: [WHAT IT DOES, AND WHERE]
 
-We do not sell your data and do not use advertising or analytics trackers. We only use the cookies needed to log you in and remember your settings.
+We do not sell your data and do not use advertising or analytics trackers. We only use the cookies needed to log you in and remember your settings. If the home page shows another service's widget (such as Discord's), your browser loads it from that service, which sees your IP address and may set its own cookies.
 
 ## How long we keep it
 

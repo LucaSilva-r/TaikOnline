@@ -3,6 +3,7 @@
 use App\Enums\TaikoGameVersion;
 use App\Http\Controllers\Admin\DanDojoController;
 use App\Http\Controllers\Admin\PlayerController;
+use App\Http\Controllers\Admin\SiteSettingController;
 use App\Http\Controllers\Admin\SongController;
 use App\Http\Controllers\Admin\WaddamburoCabinetController;
 use App\Http\Controllers\Admin\WaddamburoChartController;
@@ -25,7 +26,9 @@ use App\Http\Controllers\WaddamburoPlayController;
 use App\Http\Controllers\WaddamburoUnlockModeController;
 use App\Http\Controllers\WikiController;
 use App\Http\Middleware\ResolveTaikoVersion;
+use App\Models\SiteSetting;
 use App\Services\WaddamburoStatus;
+use App\Support\WidgetEmbed;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -45,7 +48,10 @@ $taikoVersionPattern = collect(TaikoGameVersion::cases())
 Route::prefix('{taikoVersion}')
     ->where(['taikoVersion' => $taikoVersionPattern])
     ->group(function (): void {
-        Route::get('/', fn () => Inertia::render('Home', ['waddamburoOnline' => app(WaddamburoStatus::class)->online()]))->name('home');
+        Route::get('/', fn () => Inertia::render('Home', [
+            'waddamburoOnline' => app(WaddamburoStatus::class)->online(),
+            'widget' => WidgetEmbed::parse(SiteSetting::read(SiteSetting::HOME_WIDGET)),
+        ]))->name('home');
 
         Route::get('rules', [LegalController::class, 'rules'])->name('legal.rules');
         Route::get('privacy', [LegalController::class, 'privacy'])->name('legal.privacy');
@@ -54,7 +60,8 @@ Route::prefix('{taikoVersion}')
         Route::get('rankings', [RankingController::class, 'index'])->name('rankings');
         Route::get('songs', [SongCatalogController::class, 'index'])->name('songs.index');
         Route::get('songs/{song}', [SongCatalogController::class, 'show'])->name('songs.show');
-        Route::inertia('community', 'Community')->name('community');
+        Route::get('community', fn () => ($url = SiteSetting::read(SiteSetting::COMMUNITY_URL)) === null
+            ? Inertia::render('Community') : Inertia::location($url))->name('community');
         // The running event: public, its songs by name (exchanging is in Waddamburo's TaikOnline screen).
         Route::get('events', [WaddamburoEventController::class, 'index'])->name('events.index');
         Route::get('wiki/{article?}', [WikiController::class, 'show'])->where('article', '[a-z0-9-]+')->name('wiki.show');
@@ -132,6 +139,8 @@ Route::prefix('{taikoVersion}')
                 Route::patch('waddamburo-dan/{series}', [AdminWaddamburoDanController::class, 'update'])->name('waddamburo-dan.update');
                 Route::get('dan-dojo', [DanDojoController::class, 'index'])->name('dan-dojo.index');
                 Route::post('dan-dojo/{version}/randomize', [DanDojoController::class, 'randomize'])->name('dan-dojo.randomize');
+                Route::get('site', [SiteSettingController::class, 'edit'])->name('site.edit');
+                Route::put('site', [SiteSettingController::class, 'update'])->name('site.update');
                 Route::get('status', [OperatorController::class, 'status'])->name('status');
 
                 Route::get('players', [PlayerController::class, 'index'])->name('players.index');
