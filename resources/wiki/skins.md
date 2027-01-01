@@ -1,6 +1,6 @@
 A skin is the look of Waddamburo's own screens: menus, Song Select, gameplay and results. You can switch between skins, change their options, install skins made by others, and make your own.
 
-Skins belong to the **Waddamburo** frontend (**Settings → General → Frontend**). Green and Nijiiro use their own screens; Green has its own [gameplay visuals](settings-and-timing#greens-gameplay-visuals) and [layouts](layout-editor).
+Skins belong to the **Waddamburo** frontend (**Settings → General → Frontend**). Green and Nijiiro use their own screens; they have their own [gameplay visuals](settings-and-timing#gameplay-visuals) and [layouts](layout-editor).
 
 ## Choose a skin
 
@@ -21,7 +21,7 @@ Most apply from the next song. Other skins can have other options.
 ## Install a skin
 
 1. Close the game.
-2. Extract the skin so that **USRDIR/waddamburo/skins/(folder name)/skin.json** exists. If the zip has one folder inside another, move the inner one.
+2. Extract the skin so that **waddamburo/skins/(folder name)/skin.json** exists. If the zip has one folder inside another, move the inner one.
 3. Start the game and choose it in **Settings → Skin**.
 
 Skins contain scripts that run inside the game. Install skins from people you trust.

@@ -14,13 +14,18 @@ If you built from source and see an incompatible native-library ABI or a missing
 
 ## A song or library is missing
 
-A library that could not load shows a **Library not loaded** notice at startup. Open **Settings → Libraries**: its row is red, and its hint gives the reason, such as a folder not found or no songs in it. Official libraries are on the Arcade Releases, Wii / Wii U, and Nijiiro pages. Follow the restart prompt after changing libraries.
+A library that could not load shows a **Library not loaded** notice at startup. Open **Settings → Games & Songs**: its row is red, and its hint gives the reason, such as a folder not found or no songs in it. Official libraries are on the Arcade Releases, Wii / Wii U, and Nijiiro pages. Follow the restart prompt after changing libraries.
 
 For TJA, verify the course declaration, positive BPM, and WAVE filename. Audio paths are relative to the chart and must remain inside the selected library. On Linux, filename case matters. Missing audio or an unsupported or incomplete chart keeps that song out of the catalog; the rest of the library still loads.
 
 For osu!lazer or osu!stable, check the install was found (a green row) or select its folder, and check the beatmap is native osu!taiko. Close osu! while retrying the scan.
 
-For Nijiiro, install vgmstream-cli and, for encrypted installations, set the decryption keys in config.cfg; both are described in [Songs and libraries](song-libraries).
+For Nijiiro, open **Settings → Games & Songs → Taiko Nijiiro** and run the import again: it says what is missing. See [Nijiiro](song-libraries#nijiiro). The usual reasons:
+
+- **The data key doesn't open this dump:** check that you entered the whole key and that the dump is version 39.
+- **The dump is an older version:** 0.4 and 0.8 can add their songs, but have no screens Waddamburo can use.
+- **The dump is incomplete or can't be read:** the copy or download may not have finished. Copy the file again.
+- **Not enough free space:** the message says how much is needed.
 
 For Wii, select the extraction that contains **files**, **game-1/files**, or **DATA/files**. For Wii U, select the game's **[Game]** folder in the decrypted Cemu layout, not the update or DLC folder; DLC songs appear when the DLC folder sits next to it. A song with the same charts on several discs of one platform is listed once, from the newest disc.
 
@@ -30,7 +35,7 @@ In **Settings → Sound → Advanced Audio**, raise the buffer for your output m
 
 No sound at all: check **Output Device** (an unplugged device falls back to the system default, and the game shows a notice), the ASIO driver and output pair, Master and Music volumes, and whether Mute in Background is active. In Exclusive mode, other programs are silent while the game runs; that is expected.
 
-A warning that song audio could not keep up means the play was stopped; include the session log if it repeats. The first play of a Nijiiro song decodes it with vgmstream-cli and can take a moment; later plays use the cached copy.
+A warning that song audio could not keep up means the play was stopped; include the session log if it repeats.
 
 For consistent early or late timing, use [Settings and timing](settings-and-timing). For one hit registering twice, check the drum and then try a small Drum Debounce value. Increasing debounce too far also suppresses valid fast hits.
 
@@ -52,7 +57,7 @@ For room-specific failures, see [Accounts and online play](online-play). Check t
 
 ## The editor is missing or a layout does not apply
 
-**F8** requires a local single-player Home song. **Escape → Layouts** supports ordinary local one- or two-player Home songs on Green's screens; on Waddamburo's own, use **Settings → Skin**. Neither editor opens during Arcade, online matches, Dan courses, demos, or Waiwai.
+**F8** requires a local single-player Home song. **Escape → Layouts** supports ordinary local one- or two-player Home songs on Green's and Nijiiro's screens; on Waddamburo's own, use **Settings → Skin**. Neither editor opens during Arcade, online matches, Dan courses, demos, or Waiwai.
 
 One- and two-player layout selections are separate. Check the matching Layouts menu and choose **Use**. A chart's authored drawing effects normally replace a regular layout; 4:3 layouts have a special fitting rule. See [Layout editor](layout-editor).
 
@@ -62,7 +67,7 @@ For modcharts, check the selected course and the save filename in **File**. Impo
 
 Lower **Render Resolution** and turn **Upscale Textures** off first if drawing is slow. **Settings → Display → Performance → Record Performance** writes measurements until disabled or the game closes. **Run Benchmark** produces a longer report through its own restart workflow.
 
-Session logs are in **USRDIR/waddamburo/logs/latest.log**; the previous session is **previous.log**. Include the game version, operating system, Home or Arcade mode, affected song library type, steps to reproduce, and relevant error text when opening an issue on the [Waddamburo issue tracker](https://github.com/LucaSilva-r/Waddamburo-public/issues).
+Session logs are in **waddamburo/logs/latest.log**; the previous session is **previous.log**. Include the game version, operating system, Home or Arcade mode, affected song library type, steps to reproduce, and relevant error text when opening an issue on the [Waddamburo issue tracker](https://github.com/LucaSilva-r/Waddamburo-public/issues).
 
 Review logs before sharing them, and remove personal paths or account information. Do not attach original game files, commercial fonts, accounts.json, cabinet tokens, or your local score database to a public report.
 

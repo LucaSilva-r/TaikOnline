@@ -22,7 +22,7 @@ The release's **Waddamburo.sources-and-licenses.zip** holds licenses, sources an
 ## Install and play on a PC
 
 1. Put Waddamburo in an empty folder and start it.
-2. Open **Escape → Settings → Libraries** and choose your songs: a TJA folder, or your osu! install. See [Songs and libraries](song-libraries).
+2. Open **Escape → Settings → Games & Songs** and choose your songs: a TJA folder, or your osu! install. See [Songs and libraries](song-libraries).
 3. Hit a drum key to start, choose **Guest** or your account, and confirm with a centre hit. Use the rims to browse and a centre hit to select a song and difficulty.
 
 The default Player 1 keys are **D / F / J / K**: rim, centre, centre, rim. Arrow keys, Enter and the mouse also work in menus. See [Controls and drums](controls) for remapping and two-player setup.
@@ -52,10 +52,10 @@ Switching restarts the game. Your songs, scores and account stay the same. The g
 
 You need your own legitimately obtained copy of **Taiko no Tatsujin Green Ver.** Other Gen3 versions are unverified as the base game; adding [another release's songs](song-libraries#other-arcade-releases) is a separate feature.
 
-- **From a dump:** choose **Settings → General → Import Taiko Green** and pick the dump (.zip, .7z or .rar), or all of its `DATA*.BIN` update packages at once. Waddamburo takes only the files it needs. Don't extract the dump first.
+- **From a dump:** choose **Settings → Games & Songs → Taiko Green** and pick the dump (.zip, .7z or .rar), or all of its `DATA*.BIN` update packages at once. Waddamburo takes only the files it needs. Don't extract the dump first.
 - **From an extracted game:** put Waddamburo in the game's **USRDIR** folder, beside **data**, and start it there.
 
-Waddamburo draws titles with its bundled font. To use the original title font on Green's screens, place your legitimately obtained **DFPKanTeiRyu-XB** at **USRDIR/data/font/font.ttf** and restart.
+Waddamburo draws titles with its bundled font. To use the original title font on Green's screens, place your legitimately obtained **DFPKanTeiRyu-XB** at **data/font/font.ttf** in Green's folder and restart.
 
 For Nijiiro, see [Songs and libraries](song-libraries#nijiiro).
 
@@ -67,14 +67,27 @@ For Nijiiro, see [Songs and libraries](song-libraries#nijiiro).
 
 ## Your files
 
-These guides write **USRDIR** for the game folder. If you started Waddamburo inside Green's USRDIR, that is the one. Otherwise it is the **Green** folder Waddamburo makes beside itself, even if you don't use Green.
+Waddamburo keeps your files next to itself:
 
-Waddamburo keeps its own **waddamburo** folder in there, with your settings, remembered accounts, local scores, layouts, skins and logs. Keep it when updating. Close the game before copying it for a backup; remembered account files contain login information, so keep backups private.
+```text
+Waddamburo.exe
+waddamburo/      settings, accounts, scores, layouts, skins, logs
+custom_songs/    your TJA songs (make it if you want to use it)
+Green/           only if you import your own copy of Green
+```
+
+If Waddamburo is inside Green's USRDIR, the first two are there too, beside **data**. If its folder can't be written to, such as Program Files, they are in `%LOCALAPPDATA%\Waddamburo`. On a Mac they are always in `~/Library/Application Support/Waddamburo`: in Finder, choose **Go → Go to Folder** and paste that path. Phones and the Switch have [their own places](phones-and-switch).
+
+Take these folders along when you move Waddamburo. Close the game before copying **waddamburo** for a backup; remembered account files contain login information, so keep backups private.
+
+**Coming from v0.39.0 or earlier:** `waddamburo` and `custom_songs` used to be inside the `Green` folder. The first start moves them out. Nothing is overwritten.
 
 ## Updates
 
-On Windows and Linux, Waddamburo checks for updates at startup and can download and restart into a newer release. Without a connection, the game starts normally. To disable this, close the game and set `auto_update = false` in `USRDIR/waddamburo/config.cfg`.
+On Windows and Linux, Waddamburo checks for updates at startup and can download and restart into a newer release. Without a connection, the game starts normally. To disable this, close the game and set `auto_update = false` in `waddamburo/config.cfg`.
 
-On other devices, download the new file yourself. **On a Mac, save your files first:** the game folder can be inside the app, and replacing the app deletes it. Right-click **Waddamburo.app**, choose **Show Package Contents**, and open **Contents/MacOS**. If there is a **Green** folder, copy it out, and put it back in the same place in the new app.
+On other devices, download the new file yourself and replace the old one; your files stay.
+
+**On a Mac, updating from v0.39.0 or earlier:** save your files before you replace the app, because they can be inside it. Right-click the old **Waddamburo.app**, choose **Show Package Contents**, and open **Contents/MacOS**. If there is a **Green** folder, copy it to `~/Library/Application Support/Waddamburo`. You only need to do this once.
 
 For source builds and contributions, use the [build and development guide](https://github.com/LucaSilva-r/Waddamburo-public/blob/master/BUILDING.md).

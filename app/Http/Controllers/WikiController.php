@@ -35,7 +35,7 @@ class WikiController extends Controller
             'title' => 'Songs and libraries',
             'summary' => 'Add TJA, osu!lazer, and official song libraries, then search and browse them.',
             'group' => 'Start playing',
-            'keywords' => 'custom songs Nijiiro audio WAVE vgmstream difficulties Oni Ura BGMOVIE video luma key green screen Group Sort',
+            'keywords' => 'custom songs Nijiiro import key dump WAVE difficulties Oni Ura BGMOVIE video luma key green screen Group Sort',
         ],
         'dan-ai-and-rewards' => [
             'title' => 'Dan Dojo, AI battle and rewards',
