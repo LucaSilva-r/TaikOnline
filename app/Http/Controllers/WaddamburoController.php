@@ -274,12 +274,15 @@ class WaddamburoController extends Controller
                     ->whereNull('versions.legacy_at')->whereNull('wdb_charts.legacy_at')))
             ->groupBy('versions.sha256')
             ->selectRaw('versions.sha256, MAX(wdb_plays.score) AS score, '
+                .'MAX(wdb_plays.score_green) AS score_green, MAX(wdb_plays.score_nijiiro) AS score_nijiiro, '
                 .'MAX(CASE WHEN wdb_plays.cleared AND wdb_plays.miss = 0 THEN 2 WHEN wdb_plays.cleared THEN 1 ELSE 0 END) AS crown')
             ->get()
             ->map(fn ($best): array => [
                 'sha256' => (string) $best->sha256,
                 'score' => (int) $best->score,
                 'crown' => (int) $best->crown,
+                'score_green' => $best->score_green === null ? null : (int) $best->score_green,
+                'score_nijiiro' => $best->score_nijiiro === null ? null : (int) $best->score_nijiiro,
             ])
             ->all();
 
@@ -608,6 +611,34 @@ class WaddamburoController extends Controller
             ->pluck('sha256');
 
         return response()->json(['accepted' => $accepted, 'missing_charts' => $missing]);
+    }
+
+    /**
+     * The scores by Green's and Nijiiro's own rules of plays already here. Kept as sent, never checked or ranked: only the
+     * player's own bests show them ({@see bests()}). Plays that are not the sender's, or not here, are skipped.
+     */
+    public function storeArcadeScores(Request $request): Response
+    {
+        $cabinet = $this->isCabinet($request);
+        $validated = $request->validate([
+            'plays' => ['required', 'array', 'min:1', 'max:500'],
+            'plays.*.id' => ['required', 'uuid'],
+            'plays.*.score_green' => ['required', 'integer', 'between:0,2147483647'],
+            'plays.*.score_nijiiro' => ['required', 'integer', 'between:0,2147483647'],
+        ]);
+        $baid = $cabinet ? null : $request->user()->player?->baid;
+        abort_if(! $cabinet && $baid === null, 403, 'Your account does not have a Banapass yet.');
+
+        DB::transaction(function () use ($validated, $cabinet, $baid, $request): void {
+            foreach ($validated['plays'] as $play) {
+                DB::table('wdb_plays')->where('id', $play['id'])
+                    ->when($cabinet, fn ($own) => $own->where('wdb_cabinet_id', $request->attributes->get(EnsureWaddamburoCabinet::CABINET_ID)),
+                        fn ($own) => $own->where('baid', $baid))
+                    ->update(['score_green' => $play['score_green'], 'score_nijiiro' => $play['score_nijiiro']]);
+            }
+        });
+
+        return response()->noContent();
     }
 
     /** Imports a chart's canonical notes (gzipped, base64); the hash must match the decompressed bytes. */

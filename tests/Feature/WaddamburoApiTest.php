@@ -411,7 +411,31 @@ it('returns a player\'s best score and crown per chart', function (): void {
 
     $this->withToken(wdb_token($player))->getJson('/api/wdb/bests')
         ->assertOk()
-        ->assertJsonPath('bests', [['sha256' => $chart->sha256, 'score' => 900000, 'crown' => 2]]);
+        ->assertJsonPath('bests', [['sha256' => $chart->sha256, 'score' => 900000, 'crown' => 2, 'score_green' => null, 'score_nijiiro' => null]]);
+});
+
+it('keeps the arcade scores a player sends for their own plays and lists them with the bests', function (): void {
+    $player = wdb_player();
+    $other = wdb_player('30800000000000000002');
+    $chart = WdbChart::query()->create(['sha256' => str_repeat('ab', 32)]);
+    $play = fn (Player $owner, int $score): string => WdbPlay::query()->create([
+        ...Arr::except(wdb_play($chart->sha256, ['score' => $score, 'miss' => 1]), ['chart_sha256']),
+        'baid' => $owner->baid, 'wdb_chart_id' => $chart->id, 'replay' => 'inputs', 'rescored_at' => now(),
+    ])->id;
+    [$first, $second, $theirs] = [$play($player, 900000), $play($player, 800000), $play($other, 700000)];
+    $send = fn (array $plays) => $this->withToken(wdb_token($player))->postJson('/api/wdb/plays/arcade-scores', ['plays' => $plays]);
+
+    $send([
+        ['id' => $first, 'score_green' => 910000, 'score_nijiiro' => 950000],
+        ['id' => $second, 'score_green' => 1200000, 'score_nijiiro' => 940000], // the best by Green's rules is another play
+        ['id' => $theirs, 'score_green' => 5, 'score_nijiiro' => 5],
+        ['id' => (string) Str::uuid(), 'score_green' => 5, 'score_nijiiro' => 5],
+    ])->assertNoContent();
+    $send([['id' => $first, 'score_green' => -1, 'score_nijiiro' => 5]])->assertUnprocessable();
+
+    $this->withToken(wdb_token($player))->getJson('/api/wdb/bests')->assertOk()
+        ->assertJsonPath('bests', [['sha256' => $chart->sha256, 'score' => 900000, 'crown' => 1, 'score_green' => 1200000, 'score_nijiiro' => 950000]]);
+    expect(WdbPlay::query()->find($theirs)->score_green)->toBeNull();
 });
 
 it('lists a player\'s last plays, newest first, with the bests', function (): void {
