@@ -563,7 +563,10 @@
                             data={chartData}
                             x="dateValue"
                             y="rank"
-                            yReverse
+                            yRange={({ height }: { height: number }) => [
+                                0,
+                                height,
+                            ]}
                             axis={true}
                             yDomain={[1, maxRank]}
                             series={[
