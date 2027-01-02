@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\File;
 class WaddamburoTitles
 {
     /** The conditions one song meets by itself, whatever the rest of its credit. */
-    private const SONG_KINDS = ['play_any', 'clear_any', 'fc_any', 'hits'];
+    private const SONG_KINDS = ['play_any', 'clear_any', 'fc_any', 'hits', 'genre_plays'];
 
     /**
      * What the player's last song earns by itself, as Nijiiro's results give it; its whole credit when it ended with it.
@@ -47,6 +47,30 @@ class WaddamburoTitles
     }
 
     /**
+     * The titles and costume parts of their own that the player's last song gives, had before or not: by itself, or as
+     * part of its credit (at home the last three songs). Nijiiro's results show no others, as each song hands out its own.
+     *
+     * @return array{titles: list<int>, items: list<string>} items as "type:id"
+     */
+    public function ofLastSong(Player $player): array
+    {
+        $songs = WdbMedalSong::query()->where('baid', $player->baid)->where('kind', 'song')->orderByDesc('played_at')->orderByDesc('created_at');
+        $last = (clone $songs)->first();
+        if ($last === null) {
+            return ['titles' => [], 'items' => []];
+        }
+        $credit = $last->credit_id !== null ? $songs->where('credit_id', $last->credit_id)->get()
+            : $songs->whereNull('credit_id')->limit(WaddamburoMedals::HOME_CREDIT_SONGS)->get();
+        $credit = $this->credit($credit->reverse()->values()->all());
+        $own = [$credit[array_key_last($credit)]];
+        $given = array_filter($this->conditions(), fn (array $condition): bool => $this->met($condition,
+            in_array($condition['kind'], self::SONG_KINDS, true) ? $own : $credit, $player));
+
+        return ['titles' => array_values(array_map('intval', array_filter(array_column($given, 'title_id')))),
+            'items' => array_values(array_map(fn (array $item): string => implode(':', $item), array_column($given, 'item')))];
+    }
+
+    /**
      * Checks a finished credit's songs and records the titles it earns.
      *
      * @param  list<WdbMedalSong>  $songs  the credit's songs, in order
@@ -66,29 +90,7 @@ class WaddamburoTitles
         if ($conditions === [] || $songs === []) {
             return false;
         }
-        $info = $this->songInfo(array_values(array_filter(array_map(fn (WdbMedalSong $song): ?string => $song->chart_sha256, $songs))));
-        $plays = WdbPlay::query()->whereKey(array_map(fn (WdbMedalSong $song): string => $song->id, $songs))->get()->keyBy('id');
-        $credit = array_map(function (WdbMedalSong $song) use ($info, $plays): array {
-            $play = $plays->get($song->id);
-            $cleared = $play !== null && (bool) $play->cleared;
-
-            return [
-                'song' => $info[$song->chart_sha256 ?? ''] ?? null,
-                'cleared' => $cleared,
-                'fc' => $cleared && (int) $play->miss === 0,
-                'ryo' => $cleared && (int) $play->miss === 0 && (int) $play->good === 0,
-                'course' => $play?->course,
-                'hits' => $play === null ? 0 : (int) $play->great + (int) $play->good,
-                'options' => (int) ($play?->options ?? 0),
-                'chart' => $song->chart_sha256,
-                // A new personal best: no earlier play of the chart scored as much.
-                'best' => $play !== null && ! WdbPlay::query()->where('baid', $play->baid)->where('wdb_chart_id', $play->wdb_chart_id)
-                    ->where('id', '!=', $play->id)->where('played_at', '<', $play->played_at)->where('score', '>=', $play->score)->exists(),
-                'side' => (int) $song->side,
-                'seconds' => $song->select_seconds,
-            ];
-        }, $songs);
-
+        $credit = $this->credit($songs);
         $owned = $this->owned($player);
         $row = PlayerCosmetic::query()->firstOrCreate(['baid' => $player->baid, 'game_version' => PlayerCosmetic::WADDAMBURO]);
         $earned = [];
@@ -113,6 +115,39 @@ class WaddamburoTitles
         $row->save();
 
         return true;
+    }
+
+    /**
+     * What the conditions ask of each song.
+     *
+     * @param  list<WdbMedalSong>  $songs
+     * @return list<array{song: ?array, cleared: bool, fc: bool, ryo: bool, best: bool, course: ?int, hits: int, options: int, chart: ?string, side: int, seconds: ?int}>
+     */
+    private function credit(array $songs): array
+    {
+        $info = $this->songInfo(array_values(array_filter(array_map(fn (WdbMedalSong $song): ?string => $song->chart_sha256, $songs))));
+        $plays = WdbPlay::query()->whereKey(array_map(fn (WdbMedalSong $song): string => $song->id, $songs))->get()->keyBy('id');
+
+        return array_map(function (WdbMedalSong $song) use ($info, $plays): array {
+            $play = $plays->get($song->id);
+            $cleared = $play !== null && (bool) $play->cleared;
+
+            return [
+                'song' => $info[$song->chart_sha256 ?? ''] ?? null,
+                'cleared' => $cleared,
+                'fc' => $cleared && (int) $play->miss === 0,
+                'ryo' => $cleared && (int) $play->miss === 0 && (int) $play->good === 0,
+                'course' => $play?->course,
+                'hits' => $play === null ? 0 : (int) $play->great + (int) $play->good,
+                'options' => (int) ($play?->options ?? 0),
+                'chart' => $song->chart_sha256,
+                // A new personal best: no earlier play of the chart scored as much.
+                'best' => $play !== null && ! WdbPlay::query()->where('baid', $play->baid)->where('wdb_chart_id', $play->wdb_chart_id)
+                    ->where('id', '!=', $play->id)->where('played_at', '<', $play->played_at)->where('score', '>=', $play->score)->exists(),
+                'side' => (int) $song->side,
+                'seconds' => $song->select_seconds,
+            ];
+        }, $songs);
     }
 
     /** @param  list<array{song: ?array, cleared: bool, fc: bool, ryo: bool, best: bool, course: ?int, hits: int, options: int, chart: ?string, side: int, seconds: ?int}>  $credit */
@@ -171,7 +206,9 @@ class WaddamburoTitles
             // The arcade's first-song revival: the first song failed and played again at once, that second try's result.
             'revival' => count($credit) >= 2 && ! $credit[0]['cleared'] && $credit[0]['chart'] !== null
                 && $credit[1]['chart'] === $credit[0]['chart'] && $credit[1]['cleared'] === (bool) $condition['success'],
-            'genre_plays' => $this->genrePlays($player, $condition['genre']) >= (int) $condition['count'],
+            // The song that reaches the count is one of the genre.
+            'genre_plays' => collect($credit)->contains(fn (array $song): bool => $song['song'] !== null && $in($song['song']))
+                && $this->genrePlays($player, $condition['genre']) >= (int) $condition['count'],
             default => false,
         };
     }

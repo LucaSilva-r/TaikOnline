@@ -102,7 +102,7 @@ class WaddamburoShopController extends Controller
 
     /**
      * What Nijiiro's results hand out: the player's last song (uploaded first) is checked now, with its credit when that
-     * ended, and the answer is every title and costume part not shown yet, the newest first.
+     * ended, and the answer is the titles and costume parts that song gives and were not shown yet, the newest first.
      */
     public function nijiiroSong(Request $request, WaddamburoUnlocks $unlocks, WaddamburoTitles $titles): JsonResponse
     {

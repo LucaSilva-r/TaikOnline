@@ -131,6 +131,7 @@ class WaddamburoUnlocks
      */
     public function pending(Player $player, bool $nijiiro = false): array
     {
+        $song = $nijiiro ? app(WaddamburoTitles::class)->ofLastSong($player) : null;
         $wdb = $player->cosmetics()->where('game_version', PlayerCosmetic::WADDAMBURO)->first();
         $earned = [];
         $wins = $nijiiro ? 0 : app(WaddamburoAiBattles::class)->progress((int) $player->baid)['wins'];
@@ -144,12 +145,18 @@ class WaddamburoUnlocks
             $gives[$title][] = [$type, $id];
         }
         foreach (array_reverse(array_map('intval', $wdb?->unlocked_titles ?? [])) as $title) {
+            if ($song !== null && ! in_array($title, $song['titles'], true)) {
+                continue;
+            }
             foreach ([...($nijiiro ? [[0, $title]] : []), ...($gives[$title] ?? [])] as [$type, $id]) {
                 $earned["{$type}:{$id}"] = [$type, $id];
             }
         }
         foreach ($nijiiro ? self::COSTUME_SLOTS : [] as $type => $slot) {
             foreach (array_reverse(($wdb?->unlocked_costumes ?? [])[(string) $slot] ?? []) as $id) {
+                if (! in_array("{$type}:{$id}", $song['items'], true)) {
+                    continue;
+                }
                 $earned["{$type}:{$id}"] = [$type, (int) $id];
             }
         }

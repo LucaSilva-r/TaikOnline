@@ -242,6 +242,18 @@ it('hands out Nijiiro\'s titles and costume parts after each song, once', functi
     expect($rewards())->not->toContain([0, $title['title_id']]);
     $play($key($title['uids'][0]), '2026-11-20T10:10:00+01:00', fc: true);
     expect($rewards())->toContain([0, $title['title_id']]);
+
+    // ボーカロイド曲 10回演奏 (73) comes with the tenth one, in the middle of a credit too; not shown then, it waits for a
+    // song of the genre instead of coming with any other.
+    $of = fn (string $genre): string => collect($file['songs'])->search(fn (array $song): bool => $song['genre'] === $genre);
+    foreach (range(1, 10) as $i) {
+        $play($of('ボーカロイド'), sprintf('2026-11-21T10:%02d:00+01:00', $i));
+        expect(in_array([0, 73], $rewards(), true))->toBe($i === 10);
+    }
+    $play($of('ナムコオリジナル'), '2026-11-21T10:20:00+01:00');
+    expect($rewards())->not->toContain([0, 73]);
+    $play($of('ボーカロイド'), '2026-11-21T10:30:00+01:00');
+    expect($rewards())->toContain([0, 73]);
 })->skip(fn () => ! file_exists(config('taiko_green.data_path').'/green/nijiiro_reward_conditions.json'), 'needs the Nijiiro reward conditions data file');
 
 it('gives the titles recorded under a wrong number their own', function (): void {
